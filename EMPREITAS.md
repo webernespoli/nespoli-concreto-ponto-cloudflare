@@ -1,6 +1,6 @@
 # Empreitas - Nespoli Serviços
 
-Acesso: botão **Empreitas · Nespoli Serviços** no topo do controle de ponto. Abre uma nova aba, usando o mesmo login.
+Acesso: botão **Empreitas · Nespoli Serviços** no topo do controle de ponto. Abre na mesma aba do navegador, usando o mesmo login.
 
 ## Uso
 
