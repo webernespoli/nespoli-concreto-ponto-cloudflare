@@ -8,7 +8,14 @@ const ctx=vm.createContext({encodeURIComponent,Promise,esc:value=>String(value),
 vm.runInContext(helpers,ctx);
 const files=[{id:'a',name:'nota-a.png',type:'image/png',size:1024},{id:'b',name:'nota-b.jpg',type:'image/jpeg',size:1024},{id:'removed',name:'errado.png',type:'image/png',size:1024,removedAt:'today'},{id:'pdf',name:'nota.pdf',type:'application/pdf',size:1024}];
 const markup=ctx.attachmentMarkup(files);
-assert.equal((markup.match(/class="report-attachment-photo"/g)||[]).length,2);
+assert.equal((markup.match(/class="report-attachment-photo"/g)||[]).length,0);
+const work={id:'work',advances:[{id:'advance-1',date:'2026-12-03',createdAt:'a'},{id:'advance-2',date:'2026-12-04',createdAt:'b'},{id:'cancelled',date:'2026-12-04',createdAt:'c',cancelledAt:'today'}]};
+ctx.data.attachments=files.map((file,index)=>({...file,workId:'work',advanceId:index===1?'advance-2':'advance-1'})).concat([{id:'cancelled-image',name:'cancelled.png',type:'image/png',size:10,workId:'work',advanceId:'cancelled'},{id:'other-work',name:'other.png',type:'image/png',size:10,workId:'different',advanceId:'advance-1'}]);
+const sheet=ctx.reportPhotoSheetMarkup(work);
+assert.equal((sheet.match(/class="proof-grid"/g)||[]).length,1);
+assert.equal((sheet.match(/class="report-attachment-photo"/g)||[]).length,2);
+assert.match(sheet,/Desconto #1/);assert.match(sheet,/Desconto #2/);
+assert.equal(sheet.includes('errado.png'),false);assert.equal(sheet.includes('cancelled.png'),false);assert.equal(sheet.includes('other.png'),false);
 assert.equal(markup.includes('errado.png'),false);assert.equal(markup.includes('Enviar este arquivo como anexo'),true);
 (async()=>{
  await ctx.printReport();assert.equal(printed,1);assert.match(lastNotice,/Salvar como PDF/);
