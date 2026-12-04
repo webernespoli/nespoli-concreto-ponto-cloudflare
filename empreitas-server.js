@@ -111,6 +111,10 @@ async function manageEmpreitas(request, env, actor) {
     if (work.status !== 'open' || !empreitaCents(body.amountCents) || body.amountCents === 0 || !empreitaDate(body.date) || !note) return json({ error: 'Informe data, valor positivo e descrição do vale. A obra precisa estar em andamento.' }, 400);
     if (!['cash', 'products', 'other'].includes(body.kind || 'cash')) return json({ error: 'Tipo de desconto inválido.' }, 400);
     work.advances.push({ kind: body.kind || 'cash', id: body.commandId, amountCents: body.amountCents, date: body.date, note, createdAt: now, createdBy: author });
+  } else if (body.action === 'editAdvance') {
+    const advance = work.advances.find(item => item.id === body.advanceId);
+    if (work.status !== 'open' || !advance || advance.cancelledAt || !empreitaCents(body.amountCents) || body.amountCents === 0 || !empreitaDate(body.date) || !note || !['cash', 'products', 'other'].includes(body.kind || 'cash')) return json({ error: 'Confira os dados do desconto ativo de uma obra em andamento.' }, 400);
+    Object.assign(advance, { kind: body.kind || 'cash', amountCents: body.amountCents, date: body.date, note, updatedAt: now, updatedBy: author });
   } else if (body.action === 'cancelAdvance') {
     const advance = work.advances.find(item => item.id === body.advanceId);
     if (work.status !== 'open' || !advance || advance.cancelledAt || !note) return json({ error: 'Informe o motivo e escolha um vale ativo de obra em andamento.' }, 400);
@@ -150,8 +154,8 @@ async function empreitaAttachments(request, db, author, path) {
     for (const chunk of chunks.results) { const part = new Uint8Array(chunk.bytes); bytes.set(part, offset); offset += part.length; }
     if (offset !== meta.size) return json({ error: 'Comprovante incompleto. Avise o administrador.' }, 500);
     return new Response(bytes, { headers: { 'Content-Type': meta.type,
-      'Content-Disposition': `attachment; filename="comprovante"; filename*=UTF-8''${encodeURIComponent(meta.name)}`,
-      'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'" } });
+      'Content-Disposition': `${new URL(request.url).searchParams.get('view') === '1' ? 'inline' : 'attachment'}; filename="comprovante"; filename*=UTF-8''${encodeURIComponent(meta.name)}`,
+      'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'self'" } });
   }
   if (request.method !== 'POST' || path !== '/api/empreitas/attachments') return json({ error: 'Método não permitido.' }, 405);
   if (Number(request.headers.get('content-length') || 0) > maxBytes + 64000) return json({ error: 'Use arquivos de até 8 MB.' }, 413);

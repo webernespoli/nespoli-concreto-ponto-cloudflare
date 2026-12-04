@@ -100,6 +100,7 @@ for (const [collection, deletionKey] of [["employees", "deletedEmployees"], ["en
   assert.equal(cloud.state[collection].length, 0);
 }
 assert.equal((await api('/api/empreitas')).status, 401);
+assert.equal((await api('/api/empreitas/attachments/any-file?view=1')).status, 401);
 assert.equal((await api('/api/empreitas', 'GET', null, operatorCookie)).status, 200);
 assert.equal((await api('/api/empreitas/contractors', 'POST', {id:'cross-origin',name:'No',kind:'person'}, operatorCookie, {Origin:'https://other.example'})).status, 403);
 assert.equal((await api('/empreitas.html', 'GET', null, operatorCookie)).status, 200);

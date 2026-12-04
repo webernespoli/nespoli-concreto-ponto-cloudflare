@@ -6,8 +6,10 @@ Acesso: botão **Empreitas · Nespoli Serviços** no topo do controle de ponto. 
 
 1. Cadastre o empreiteiro (pessoa física ou empresa).
 2. Cadastre a obra, o local e o valor combinado.
-3. Lance os vales ou descontos. Para compras, selecione **Produtos comprados em nome da Nespoli** e informe a referência da nota fiscal.
+3. Lance os vales ou descontos. Para compras, selecione **Produtos comprados em nome da Nespoli Serviços** e informe a referência da nota fiscal.
 4. No próprio formulário **Vale ou desconto**, selecione fotos ou PDFs em **Anexar fotos ou PDFs de notas** e clique em **Salvar desconto e comprovantes**. Aceita PDF, JPG, PNG ou WebP, até 8 MB por arquivo. Para adicionar documentos depois, use **Anexar comprovante** no desconto salvo. Se o envio falhar, o sistema informa que o desconto já está salvo e permite reenviar os arquivos sem duplicar o valor.
+No desconto de uma obra em andamento, **Editar desconto** permite corrigir data, valor, tipo e descrição sem perder os comprovantes. **Ver foto** ou **Ver PDF** abre o arquivo na própria tela. **Baixar** mantém a opção de salvar o documento no computador.
+
 5. Ao terminar a obra, escolha **Concluir obra**, confira o valor final e o saldo após os descontos.
 6. Depois de efetuar o pagamento, registre o valor e a data em **Registrar pagamento**. É possível registrar pagamentos parciais do saldo; não há transferência bancária pelo sistema.
 7. Use **Imprimir / salvar PDF** para conferir ou entregar o fechamento.
