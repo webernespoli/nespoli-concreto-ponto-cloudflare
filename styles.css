@@ -798,3 +798,8 @@ td { padding: 13px; font-size: .9rem; }
 @media print { .user-identity, #usersBtn, #usersDialog { display: none !important; } }
 
 @media (max-width: 720px) { .user-identity { grid-column: 1 / -1; } }
+
+/* Acesso ao módulo de empreitas da Nespoli Serviços. */
+.btn-empreitas { background: #137a43; border-color: #137a43; color: #fff; text-decoration: none; }
+.btn-empreitas:hover { background: #0d6034; border-color: #0d6034; color: #fff; }
+.btn-empreitas:focus-visible { outline: 3px solid #a5edc1; outline-offset: 3px; }
