@@ -39,3 +39,19 @@
   .ledger-item { padding: 5px 8px; border-radius: 0; }
   .ledger-item p { margin: 4px 0; }
 }
+
+.report-heading { font-size: 1.45rem; font-weight: 800; color: #153d6c; margin-bottom: 16px; }
+.report-parties { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; margin-bottom: 20px; }
+.report-party { border: 1px solid #d9e2ed; border-radius: 10px; padding: 14px; overflow-wrap: anywhere; }
+.report-party > span { display: block; color: #53677f; font-size: .8rem; margin-bottom: 6px; }
+.report-party > strong { display: block; font-size: 1rem; }
+.report-party > p { margin: 6px 0 0; font-size: .9rem; }
+@media(max-width:430px) { .report-parties { grid-template-columns: 1fr; } }
+@media print {
+  .report-heading { font-size: 17pt; margin-bottom: 10px; color: #182b43; }
+  .report-parties { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4mm; break-inside: avoid; }
+  .report-party { border-radius: 0; padding: 3mm; }
+  .report-party > span { font-size: 9pt; }
+  .report-party > strong { font-size: 11pt; }
+  .report-party > p { font-size: 10pt; }
+}
