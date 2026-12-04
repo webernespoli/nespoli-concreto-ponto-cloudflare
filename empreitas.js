@@ -59,6 +59,11 @@
   }
   function openDialog(id, context={}) {
     const dialog=$(id), form=dialog.querySelector('form'); form.reset();form.querySelector('.form-error').textContent='';
+    if (id==='advanceDialog') {
+      for(const field of ['advanceKind','advanceDate','advanceAmount','advanceNote']) $(field).disabled=false;
+      $('advanceFileList').textContent='';
+      form.querySelector('[type="submit"]').textContent='Salvar desconto e comprovantes';
+    }
     contexts.set(form.id,{...context,commandId:uid()}); dialog.showModal();
   }
   function openWork(edit=false) {
@@ -96,6 +101,39 @@
     const index=data.works.findIndex(w=>w.id===result.work.id);data.works[index]=result.work;selected=result.work.id;
     render();notice('Lançamento salvo na nuvem.');
   }
+  function validateFiles(files) {
+    if(files.some(file=>!file.size||file.size>8*1024*1024))throw Error('Cada arquivo deve ter até 8 MB.');
+  }
+  async function uploadFiles(context,files,advanceId) {
+    context.fileIds ||= new Map();
+    context.uploadedFiles ||= new Set();
+    for(const file of files) {
+      const key=JSON.stringify([file.name,file.size,file.lastModified]);
+      if(context.uploadedFiles.has(key))continue;
+      if(!context.fileIds.has(key))context.fileIds.set(key,uid());
+      const body=new FormData();body.append('id',context.fileIds.get(key));body.append('workId',context.workId);body.append('advanceId',advanceId);body.append('file',file);
+      const r=await request('/api/empreitas/attachments',{method:'POST',body});
+      data.attachments=data.attachments.filter(a=>a.id!==r.attachment.id).concat(r.attachment);
+      context.uploadedFiles.add(key);render();
+    }
+  }
+  async function saveAdvanceWithAttachments(form) {
+    const context=contexts.get(form.id), files=[...$('advanceFiles').files];
+    validateFiles(files);
+    if(!context.advanceSaved) {
+      await saveAction(form,'advance',{kind:$('advanceKind').value,date:$('advanceDate').value,amountCents:parseCents($('advanceAmount').value),note:$('advanceNote').value});
+      context.advanceSaved=true;
+      for(const field of ['advanceKind','advanceDate','advanceAmount','advanceNote']) $(field).disabled=true;
+    }
+    try {
+      await uploadFiles(context,files,context.commandId);
+      notice(files.length?'Desconto e comprovantes salvos na nuvem.':'Desconto salvo na nuvem.');
+    } catch(error) {
+      form.querySelector('[type="submit"]').textContent='Reenviar comprovantes';
+      notice('O desconto está salvo. Há comprovantes pendentes de envio.',true);
+      throw Error(`O desconto já foi salvo e não será duplicado. Não foi possível enviar todos os comprovantes: ${error.message} Tente novamente nesta janela ou use “Anexar comprovante” no desconto salvo.`);
+    }
+  }
   function bindForm(id, handler) {
     const form=$(id);form.addEventListener('submit',async event=>{
       event.preventDefault();const submit=form.querySelector('[type="submit"]');if(submit.disabled)return;
@@ -114,20 +152,15 @@
     if(ctx.edit)return saveAction(form,'edit',fields);
     const r=await send('/api/empreitas/works',{id:ctx.id,contractorId:$('workContractor').value,...fields});data.works=data.works.filter(w=>w.id!==r.work.id).concat(r.work);selected=r.work.id;render();notice('Obra salva na nuvem.');
   });
-  bindForm('advanceForm',form=>saveAction(form,'advance',{kind:$('advanceKind').value,date:$('advanceDate').value,amountCents:parseCents($('advanceAmount').value),note:$('advanceNote').value}));
+  bindForm('advanceForm',saveAdvanceWithAttachments);
   bindForm('completeForm',form=>saveAction(form,'finalize',{date:$('completeDate').value,amountCents:parseCents($('completeAmount').value),note:$('completeNote').value}));
   bindForm('paymentForm',form=>saveAction(form,'payment',{date:$('paymentDate').value,amountCents:parseCents($('paymentAmount').value),note:$('paymentNote').value}));
   bindForm('cancelForm',form=>saveAction(form,'cancelAdvance',{advanceId:contexts.get(form.id).advanceId,note:$('cancelReason').value}));
   bindForm('attachmentForm',async form=>{
     const context=contexts.get(form.id), files=[...$('attachmentFiles').files];
     if(!files.length)throw Error('Selecione os comprovantes.');
-    if(files.some(file=>!file.size||file.size>8*1024*1024))throw Error('Cada arquivo deve ter até 8 MB.');
-    context.fileIds ||= new Map();
-    for(const file of files){
-      if(!context.fileIds.has(file))context.fileIds.set(file,uid());
-      const body=new FormData();body.append('id',context.fileIds.get(file));body.append('workId',context.workId);body.append('advanceId',context.advanceId);body.append('file',file);
-      const r=await request('/api/empreitas/attachments',{method:'POST',body});data.attachments=data.attachments.filter(a=>a.id!==r.attachment.id).concat(r.attachment);render();
-    }
+    validateFiles(files);
+    await uploadFiles(context,files,context.advanceId);
     notice('Comprovantes salvos na nuvem e vinculados ao desconto.');
   });
   $('newContractor').addEventListener('click',()=>openDialog('contractorDialog',{id:uid()}));
@@ -137,6 +170,7 @@
   $('works').addEventListener('click',event=>{const b=event.target.closest('[data-work]');if(b){selected=b.dataset.work;render();}});
   $('detail').addEventListener('click',event=>{const b=event.target.closest('[data-action]');if(b)openWorkAction(b.dataset.action,b.dataset.id);});
   $('completeAmount').addEventListener('input',updateCompletion);
+  $('advanceFiles').addEventListener('change',()=>{ $('advanceFileList').textContent=[...$('advanceFiles').files].map(file=>file.name).join(' • '); });
   document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
   $('export').addEventListener('click',async()=>{
     if(!await load())return;
