@@ -4,6 +4,9 @@ import { extname, resolve } from "node:path";
 const root = new URL("./", import.meta.url);
 const files = [
   ["/index.html", "index.html"],
+  ["/empreitas.html", "empreitas.html"],
+  ["/empreitas.css", "empreitas.css"],
+  ["/empreitas.js", "empreitas.js"],
   ["/styles.css", "styles.css"],
   ["/logic.js", "logic.js"],
   ["/app.js", "app.js"],
@@ -33,7 +36,8 @@ const template = await readFile(new URL("worker.js", root), "utf8");
 const marker = "/*__STATIC_FILES__*/ {}";
 if (!template.includes(marker)) throw new Error("Marcador de arquivos estáticos não encontrado.");
 const authCode = await readFile(new URL("auth-server.js", root), "utf8");
-const output = template.replace("/*__AUTH_CODE__*/", () => authCode).replace(marker, () => JSON.stringify(staticFiles));
+const empreitasCode = await readFile(new URL("empreitas-server.js", root), "utf8");
+const output = template.replace("/*__EMPREITAS_CODE__*/", () => empreitasCode).replace("/*__AUTH_CODE__*/", () => authCode).replace(marker, () => JSON.stringify(staticFiles));
 const projectRoot = resolve(new URL(root).pathname);
 const target = resolve(projectRoot, "index.js");
 const deployTarget = resolve(projectRoot, "dist/server/index.js");

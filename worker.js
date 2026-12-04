@@ -5,6 +5,7 @@ const SESSION_TTL_SECONDS = 12 * 60 * 60;
 const STATIC_FILES = /*__STATIC_FILES__*/ {};
 const textEncoder = new TextEncoder();
 /*__AUTH_CODE__*/
+/*__EMPREITAS_CODE__*/
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -257,6 +258,7 @@ export default {
           .bind(STATE_ID).all();
         return json({ versions: rows.results });
       }
+      if (url.pathname === "/api/empreitas" || url.pathname.startsWith("/api/empreitas/")) return manageEmpreitas(request, env, actor);
       if (url.pathname === "/api/state") return handleApi(request, env, actor);
       if (["GET", "HEAD"].includes(request.method)) return serveStatic(request, url.pathname);
       return json({ error: "Método não permitido." }, 405);

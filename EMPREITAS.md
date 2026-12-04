@@ -1,0 +1,34 @@
+# Empreitas - Nespoli Serviços
+
+Acesso: botão **Empreitas · Nespoli Serviços** no topo do controle de ponto. Abre uma nova aba, usando o mesmo login.
+
+## Uso
+
+1. Cadastre o empreiteiro (pessoa física ou empresa).
+2. Cadastre a obra, o local e o valor combinado.
+3. Lance os vales ou descontos. Para compras, selecione **Produtos comprados em nome da Nespoli** e informe a referência da nota fiscal.
+4. No desconto salvo, use **Anexar comprovante** para enviar um ou mais PDFs/fotos (PDF, JPG, PNG ou WebP, até 8 MB por arquivo).
+5. Ao terminar a obra, escolha **Concluir obra**, confira o valor final e o saldo após os descontos.
+6. Depois de efetuar o pagamento, registre o valor e a data em **Registrar pagamento**. É possível registrar pagamentos parciais do saldo; não há transferência bancária pelo sistema.
+7. Use **Imprimir / salvar PDF** para conferir ou entregar o fechamento.
+
+Uma obra concluída sem pagamento pode ser reaberta para corrigir valores ou descontos. Os descontos cancelados continuam no histórico com o motivo. Obras quitadas com pagamentos não podem ser alteradas por este fluxo. Comprovantes podem ser anexados posteriormente, inclusive após a quitação.
+
+**Exportar dados** baixa os cadastros e lançamentos em JSON, com o catálogo dos anexos. Os arquivos dos comprovantes são baixados separadamente pelos links de cada desconto; não estão embutidos nesse JSON.
+
+## Isolamento e gravação
+
+- Página, CSS e JavaScript próprios: `empreitas.html`, `empreitas.css`, `empreitas.js`.
+- API autenticada: `/api/empreitas`, implementada em `empreitas-server.js`.
+- Tabelas exclusivas no DB existente: `empreita_contractors`, `empreita_works`, `empreita_history`, `empreita_attachments` e `empreita_attachment_chunks`.
+- O módulo não lê nem escreve `app_state`, as jornadas, os vales de colaboradores ou seu armazenamento local.
+- Valores em centavos inteiros. Saldo = valor final - descontos ativos - pagamentos registrados.
+- Revisão por obra protege contra gravações concorrentes; identificador por operação protege contra repetição após perda de resposta.
+- Arquivos ficam em BLOBs de até 1 MB por parte e são gravados em lote atômico, separados do estado do ponto.
+- As tabelas são criadas automaticamente no primeiro acesso; não é necessário alterar o vínculo DB nem as credenciais existentes.
+
+## Publicação e verificação
+
+O build normal `node build-worker.mjs` inclui os novos arquivos e o servidor no Worker existente. A versão atualizada precisa ser publicada na Cloudflare para disponibilizar a aba no endereço de produção.
+
+Testes: `node empreitas-tests.mjs` e `node worker-tests.mjs`. Os testes cobrem isolamento do ponto, concorrência, repetição, descontos, cancelamento, conclusão, datas, pagamentos e integridade dos comprovantes.

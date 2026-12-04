@@ -1,0 +1,148 @@
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  const currency = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
+  const money = cents => currency.format(cents / 100);
+  const dateBR = iso => String(iso || '').split('-').reverse().join('/');
+  const today = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+  const uid = () => crypto.randomUUID();
+  const amountText = value => (value / 100).toFixed(2).replace('.', ',');
+  const parseCents = value => {
+    const raw = String(value).trim().replace(/\s/g,'').replace(/^R\$/i,'');
+    const normalized = raw.includes(',') ? raw.replace(/\./g,'').replace(',','.') : /^\d{1,3}(\.\d{3})+$/.test(raw) ? raw.replace(/\./g,'') : raw;
+    if (!/^\d+(\.\d{1,2})?$/.test(normalized)) throw Error('Informe um valor válido, com até duas casas decimais.');
+    const result = Math.round(Number(normalized)*100);
+    if (!Number.isSafeInteger(result) || result > 100_000_000_000) throw Error('Valor fora do limite permitido.');
+    return result;
+  };
+  const summary = work => {
+    const advances = work.advances.filter(a=>!a.cancelledAt).reduce((s,a)=>s+a.amountCents,0);
+    const payments = work.payments.reduce((s,a)=>s+a.amountCents,0);
+    return { advances, payments, balance: work.amountCents-advances-payments };
+  };
+  const statusLabel = status => ({open:'Em andamento',completed:'Concluída',settled:'Quitada'}[status] || status);
+  const kindLabel = kind => ({cash:'Vale / adiantamento',products:'Produtos em nome da Nespoli',other:'Outro desconto'}[kind] || 'Vale / adiantamento');
+  let data = {contractors:[],works:[],attachments:[]}, selected = '', loaded = false;
+  const contexts = new Map();
+  const selectedWork = () => data.works.find(w=>w.id===selected);
+  function notice(text, error=false) { $('message').textContent=text; $('message').classList.toggle('error',error); }
+  async function request(path, options={}) {
+    const response=await fetch(path,{cache:'no-store',...options});
+    let result;
+    try { result=await response.json(); } catch { throw Error('A resposta da nuvem não pôde ser lida. Atualize para conferir antes de repetir.'); }
+    if (!response.ok) {
+      const error = Error(response.status===401 ? 'Sua sessão expirou. Abra o controle de horas e entre novamente para continuar.' : result.error || 'Não foi possível salvar.');
+      error.status=response.status; throw error;
+    }
+    return result;
+  }
+  const send = (path,body,method='POST') => request(path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  async function load(show=true) {
+    $('refresh').disabled=true;
+    if(show) notice('Atualizando as empreitas da nuvem…');
+    try { data=await request('/api/empreitas'); loaded=true; render(); if(show) notice('Empreitas atualizadas da nuvem.'); return true; }
+    catch(error){notice(error.message,true);return false;}
+    finally{$('refresh').disabled=false;}
+  }
+  function render() {
+    const search=$('search').value.toLocaleLowerCase('pt-BR'), status=$('statusFilter').value;
+    const works=data.works.filter(w=>(status==='all'||w.status===status)&&`${w.title} ${w.contractorName}`.toLocaleLowerCase('pt-BR').includes(search)).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+    $('works').innerHTML=works.length ? works.map(w=>`<button type="button" class="work-card ${w.id===selected?'selected':''}" data-work="${esc(w.id)}"><strong>${esc(w.title)}</strong><small>${esc(w.contractorName)}</small><small>${esc(statusLabel(w.status))} · Saldo ${money(summary(w).balance)}</small></button>`).join('') : '<p class="subtle">Nenhuma obra encontrada.</p>';
+    const work=selectedWork();
+    if(!work){$('detail').innerHTML='<div class="empty"><h2>Selecione uma empreita</h2><p>Cadastre o empreiteiro e a obra para começar.</p></div>';return;}
+    const totals=summary(work);
+    const attachments=advance=>data.attachments.filter(a=>a.workId===work.id&&a.advanceId===advance.id).map(a=>`<a href="/api/empreitas/attachments/${encodeURIComponent(a.id)}" download>${esc(a.name)} (${(a.size/1024).toFixed(0)} KB)</a>`).join('');
+    const advances=[...work.advances].sort((a,b)=>a.date.localeCompare(b.date)||a.createdAt.localeCompare(b.createdAt));
+    const payments=[...work.payments].sort((a,b)=>a.date.localeCompare(b.date)||a.createdAt.localeCompare(b.createdAt));
+    $('detail').innerHTML=`<div class="print-header">NESPOLI SERVIÇOS · Fechamento de empreita</div><span class="badge ${work.status==='settled'?'paid':''}">${esc(statusLabel(work.status))}</span><h2>${esc(work.title)}</h2><p>${esc(work.contractorName)}</p>${work.location?`<p class="subtle">${esc(work.location)}</p>`:''}${work.completedDate?`<p class="subtle">Conclusão: ${dateBR(work.completedDate)}</p>`:''}<div class="totals"><div class="total"><span>${work.status==='open'?'Valor combinado':'Valor final da obra'}</span><strong>${money(work.amountCents)}</strong></div><div class="total"><span>Vales / produtos / descontos</span><strong>${money(totals.advances)}</strong></div><div class="total"><span>Pagamentos do saldo já realizados</span><strong>${money(totals.payments)}</strong></div><div class="total balance"><span>${totals.balance<0?'Adiantamentos acima do valor da obra':'Saldo a pagar'}</span><strong>${money(totals.balance)}</strong></div></div>${totals.balance<0?'<p class="notice error">Os descontos ultrapassam o valor da obra. Confira o acerto com o empreiteiro; não há pagamento positivo disponível.</p>':''}<div class="actions">${work.status==='open'?'<button type="button" data-action="edit">Editar obra</button><button type="button" data-action="advance">Adicionar vale / desconto</button><button type="button" data-action="complete" class="primary">Concluir obra</button>':''}${work.status==='completed'&&totals.balance>0?'<button type="button" data-action="payment" class="primary">Registrar pagamento</button>':''}${work.status!=='open'&&work.payments.length===0?'<button type="button" data-action="reopen">Reabrir para corrigir</button>':''}<button type="button" data-action="print">Imprimir / salvar PDF</button></div><h3>Vales, descontos e comprovantes</h3><div class="ledger">${advances.map(a=>`<article class="ledger-item ${a.cancelledAt?'cancelled':''}"><div class="ledger-top"><span>${dateBR(a.date)} · ${esc(kindLabel(a.kind))}</span><strong>${money(a.amountCents)}</strong></div><p>${esc(a.note)}</p><small>Lançado por ${esc(a.createdBy.name)}</small>${a.cancelledAt?`<p>Cancelado: ${esc(a.cancellationReason)}</p>`:''}<div class="attachments">${attachments(a)}</div><div class="actions"><button type="button" data-action="attach" data-id="${esc(a.id)}">Anexar comprovante</button>${work.status==='open'&&!a.cancelledAt?`<button type="button" data-action="cancel" data-id="${esc(a.id)}">Cancelar desconto</button>`:''}</div></article>`).join('')||'<p class="subtle">Nenhum desconto nesta obra.</p>'}</div><h3>Pagamentos realizados</h3><div class="ledger">${payments.map(p=>`<article class="ledger-item"><div class="ledger-top"><span>${dateBR(p.date)}</span><strong>${money(p.amountCents)}</strong></div><p>${esc(p.note||'Pagamento do saldo da empreita')}</p><small>Registrado por ${esc(p.createdBy.name)}</small></article>`).join('')||'<p class="subtle">Nenhum pagamento do saldo registrado.</p>'}</div><p class="subtle">Atualizado em ${new Date(work.updatedAt).toLocaleString('pt-BR')} por ${esc(work.updatedBy.name)}.</p>`;
+  }
+  function openDialog(id, context={}) {
+    const dialog=$(id), form=dialog.querySelector('form'); form.reset();form.querySelector('.form-error').textContent='';
+    contexts.set(form.id,{...context,commandId:uid()}); dialog.showModal();
+  }
+  function openWork(edit=false) {
+    if(!loaded) return notice('Atualize a lista antes de cadastrar.',true);
+    if(!data.contractors.length) return notice('Cadastre o empreiteiro antes de criar a obra.',true);
+    const work=selectedWork();openDialog('workDialog',edit?{workId:work.id,revision:work.revision,edit:true}:{id:uid()});
+    $('workDialogTitle').textContent=edit?'Editar empreita':'Nova empreita';
+    $('workContractor').innerHTML=data.contractors.map(c=>`<option value="${esc(c.id)}">${esc(c.name)} · ${c.kind==='company'?'Empresa':'Pessoa física'}</option>`).join('');
+    $('workContractor').disabled=edit;
+    if(edit){$('workContractor').value=work.contractorId;$('workTitle').value=work.title;$('workLocation').value=work.location;$('workAmount').value=amountText(work.amountCents);}
+  }
+  function openWorkAction(action, advanceId) {
+    const work=selectedWork();if(!work)return;
+    const context={workId:work.id,revision:work.revision,advanceId};
+    if(action==='print'){window.print();return;}
+    if(action==='reopen'){
+      if(!confirm('Reabrir esta obra para corrigir os valores ou descontos? Nenhum pagamento pode ter sido registrado.'))return;
+      send('/api/empreitas/works',{id:work.id,revision:work.revision,commandId:uid(),action:'reopen'},'PUT').then(result=>{data.works=data.works.map(w=>w.id===result.work.id?result.work:w);render();notice('Obra reaberta para correção.');}).catch(error=>notice(error.message,true));
+      return;
+    }
+    if(action==='edit'){openWork(true);return;}
+    if(action==='advance'){openDialog('advanceDialog',context);$('advanceWork').textContent=`${work.title} · ${work.contractorName}`;$('advanceDate').value=today();}
+    if(action==='complete'){openDialog('completeDialog',context);$('completeDate').value=today();$('completeAmount').value=amountText(work.amountCents);updateCompletion();}
+    if(action==='payment'){openDialog('paymentDialog',context);$('paymentDate').value=today();$('paymentAmount').value=amountText(summary(work).balance);$('paymentBalance').textContent=`Saldo disponível: ${money(summary(work).balance)}`;}
+    if(action==='attach'){openDialog('attachmentDialog',context);$('attachmentInfo').textContent=`${work.title} · ${work.advances.find(a=>a.id===advanceId)?.note||''}`;}
+    if(action==='cancel')openDialog('cancelDialog',context);
+  }
+  function updateCompletion() {
+    const context=contexts.get('completeForm'),work=data.works.find(w=>w.id===context?.workId);if(!work)return;
+    try{const amount=parseCents($('completeAmount').value),s=summary(work);$('completePreview').textContent=`Valor final: ${money(amount)} | Descontos: ${money(s.advances)} | Pagamentos: ${money(s.payments)} | Saldo: ${money(amount-s.advances-s.payments)}`;}catch{$('completePreview').textContent='Informe o valor final para conferir o saldo.';}
+  }
+  async function saveAction(form, action, extra) {
+    const context=contexts.get(form.id);
+    const result=await send('/api/empreitas/works',{id:context.workId,revision:context.revision,commandId:context.commandId,action,...extra},'PUT');
+    const index=data.works.findIndex(w=>w.id===result.work.id);data.works[index]=result.work;selected=result.work.id;
+    render();notice('Lançamento salvo na nuvem.');
+  }
+  function bindForm(id, handler) {
+    const form=$(id);form.addEventListener('submit',async event=>{
+      event.preventDefault();const submit=form.querySelector('[type="submit"]');if(submit.disabled)return;
+      submit.disabled=true;form.querySelector('.form-error').textContent='';
+      try{await handler(form);form.closest('dialog').close();}
+      catch(error){form.querySelector('.form-error').textContent=error.message+(error.status===409?' Feche esta janela, clique em Atualizar e abra o lançamento novamente.':'');}
+      finally{submit.disabled=false;}
+    });
+  }
+  bindForm('contractorForm',async form=>{
+    const ctx=contexts.get(form.id);const r=await send('/api/empreitas/contractors',{id:ctx.id,name:$('contractorName').value,kind:$('contractorKind').value,document:$('contractorDocument').value,phone:$('contractorPhone').value});
+    data.contractors=data.contractors.filter(c=>c.id!==r.contractor.id).concat(r.contractor);notice('Empreiteiro salvo na nuvem.');
+  });
+  bindForm('workForm',async form=>{
+    const ctx=contexts.get(form.id), fields={title:$('workTitle').value,location:$('workLocation').value,amountCents:parseCents($('workAmount').value)};
+    if(ctx.edit)return saveAction(form,'edit',fields);
+    const r=await send('/api/empreitas/works',{id:ctx.id,contractorId:$('workContractor').value,...fields});data.works=data.works.filter(w=>w.id!==r.work.id).concat(r.work);selected=r.work.id;render();notice('Obra salva na nuvem.');
+  });
+  bindForm('advanceForm',form=>saveAction(form,'advance',{kind:$('advanceKind').value,date:$('advanceDate').value,amountCents:parseCents($('advanceAmount').value),note:$('advanceNote').value}));
+  bindForm('completeForm',form=>saveAction(form,'finalize',{date:$('completeDate').value,amountCents:parseCents($('completeAmount').value),note:$('completeNote').value}));
+  bindForm('paymentForm',form=>saveAction(form,'payment',{date:$('paymentDate').value,amountCents:parseCents($('paymentAmount').value),note:$('paymentNote').value}));
+  bindForm('cancelForm',form=>saveAction(form,'cancelAdvance',{advanceId:contexts.get(form.id).advanceId,note:$('cancelReason').value}));
+  bindForm('attachmentForm',async form=>{
+    const context=contexts.get(form.id), files=[...$('attachmentFiles').files];
+    if(!files.length)throw Error('Selecione os comprovantes.');
+    if(files.some(file=>!file.size||file.size>8*1024*1024))throw Error('Cada arquivo deve ter até 8 MB.');
+    context.fileIds ||= new Map();
+    for(const file of files){
+      if(!context.fileIds.has(file))context.fileIds.set(file,uid());
+      const body=new FormData();body.append('id',context.fileIds.get(file));body.append('workId',context.workId);body.append('advanceId',context.advanceId);body.append('file',file);
+      const r=await request('/api/empreitas/attachments',{method:'POST',body});data.attachments=data.attachments.filter(a=>a.id!==r.attachment.id).concat(r.attachment);render();
+    }
+    notice('Comprovantes salvos na nuvem e vinculados ao desconto.');
+  });
+  $('newContractor').addEventListener('click',()=>openDialog('contractorDialog',{id:uid()}));
+  $('newWork').addEventListener('click',()=>openWork());
+  $('refresh').addEventListener('click',()=>load());
+  $('search').addEventListener('input',render);$('statusFilter').addEventListener('change',render);
+  $('works').addEventListener('click',event=>{const b=event.target.closest('[data-work]');if(b){selected=b.dataset.work;render();}});
+  $('detail').addEventListener('click',event=>{const b=event.target.closest('[data-action]');if(b)openWorkAction(b.dataset.action,b.dataset.id);});
+  $('completeAmount').addEventListener('input',updateCompletion);
+  document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
+  $('export').addEventListener('click',async()=>{
+    if(!await load())return;
+    const blob=new Blob([JSON.stringify({app:'Nespoli Serviços - Empreitas',version:1,...data},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=`empreitas-nespoli-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    notice('Dados exportados. Os arquivos de comprovantes devem ser baixados pelos links em cada desconto.');
+  });
+  load();
+})();

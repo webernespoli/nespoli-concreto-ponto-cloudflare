@@ -99,6 +99,10 @@ for (const [collection, deletionKey] of [["employees", "deletedEmployees"], ["en
   cloud = await (await api('/api/state', 'GET', null, adminCookie)).json();
   assert.equal(cloud.state[collection].length, 0);
 }
+assert.equal((await api('/api/empreitas')).status, 401);
+assert.equal((await api('/api/empreitas', 'GET', null, operatorCookie)).status, 200);
+assert.equal((await api('/api/empreitas/contractors', 'POST', {id:'cross-origin',name:'No',kind:'person'}, operatorCookie, {Origin:'https://other.example'})).status, 403);
+assert.equal((await api('/empreitas.html', 'GET', null, operatorCookie)).status, 200);
 response = await api('/api/users', 'PATCH', { ...operator, active: false }, adminCookie);
 assert.equal(response.status, 200);
 assert.equal((await api('/api/me', 'GET', null, operatorCookie)).status, 401);
