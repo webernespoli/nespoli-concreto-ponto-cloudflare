@@ -39,5 +39,5 @@ Testes: `node empreitas-tests.mjs` e `node worker-tests.mjs`. Os testes cobrem i
 
 - **Retirar desconto errado** cancela o desconto com um motivo. Seu valor deixa de ser abatido; a linha e seus comprovantes não aparecem no relatório impresso/PDF. O histórico segue visível na tela. Para obras concluídas sem pagamento, reabra antes de corrigir descontos.
 - **Retirar comprovante errado** remove somente o arquivo do relatório, preservando o valor do desconto. O arquivo pode ser recuperado em **Comprovantes retirados**, usando **Restaurar comprovante**.
-- **Imprimir / salvar PDF** atualiza a obra e aguarda as fotos carregarem. Todas as fotos válidas aparecem abaixo dos respectivos descontos no relatório para envio no WhatsApp.
+- **Imprimir / salvar PDF** atualiza a obra e aguarda as fotos carregarem. Todas as fotos válidas aparecem abaixo dos respectivos descontos no relatório para envio no WhatsApp. A impressão organiza até duas fotos por linha por desconto, com altura máxima de 8 cm e proporção preservada, para reduzir páginas.
 - Notas que já estão em PDF permanecem como arquivos separados: baixe-as e envie junto com o PDF do relatório. Suas páginas não são convertidas em fotos pelo relatório.

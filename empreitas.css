@@ -12,11 +12,13 @@
 .removed-attachments summary { cursor: pointer; font-weight: 700; padding: 12px 0; }
 @media print {
   .ledger-item.cancelled, .removed-attachments { display: none !important; }
-  .report-photo { display: block; margin: 16px 0; break-inside: avoid; }
-  .report-photo img { display: block; max-width: 100%; max-height: 220mm; width: auto; height: auto; margin: auto; object-fit: contain; }
-  .report-photo figcaption { text-align: center; font-size: 10pt; margin-top: 6px; }
+  .report-photo { display: block; margin: 4px 0; break-inside: avoid; }
+  .report-photo img { display: block; max-width: 100%; max-height: 80mm; width: auto; height: auto; margin: auto; object-fit: contain; }
+  .report-photo figcaption { text-align: center; font-size: 9pt; margin-top: 3px; }
   .print-pdf-note { display: block; font-size: 10pt; }
-  .ledger-item, .attachment-card { break-inside: auto; }
-  .attachment-card { border: 0; padding: 5px 0; }
+  .ledger-item { break-inside: auto; padding: 10px; }
+  .attachment-card { display: inline-block; width: calc(50% - 2mm); margin: 0 4mm 3mm 0; vertical-align: top; break-inside: avoid; border: 0; padding: 0; }
+  .attachment-card:nth-child(2n) { margin-right: 0; }
+  .attachment-card > span { display: none; }
 }
 @media print { .attachments { display: block; } }
