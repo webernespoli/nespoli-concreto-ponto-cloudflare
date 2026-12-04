@@ -34,3 +34,10 @@ Uma obra concluída sem pagamento pode ser reaberta para corrigir valores ou des
 O build normal `node build-worker.mjs` inclui os novos arquivos e o servidor no Worker existente. A versão atualizada precisa ser publicada na Cloudflare para disponibilizar a aba no endereço de produção.
 
 Testes: `node empreitas-tests.mjs` e `node worker-tests.mjs`. Os testes cobrem isolamento do ponto, concorrência, repetição, descontos, cancelamento, conclusão, datas, pagamentos e integridade dos comprovantes.
+
+## Retirar erros e enviar o relatório
+
+- **Retirar desconto errado** cancela o desconto com um motivo. Seu valor deixa de ser abatido; a linha e seus comprovantes não aparecem no relatório impresso/PDF. O histórico segue visível na tela. Para obras concluídas sem pagamento, reabra antes de corrigir descontos.
+- **Retirar comprovante errado** remove somente o arquivo do relatório, preservando o valor do desconto. O arquivo pode ser recuperado em **Comprovantes retirados**, usando **Restaurar comprovante**.
+- **Imprimir / salvar PDF** atualiza a obra e aguarda as fotos carregarem. Todas as fotos válidas aparecem abaixo dos respectivos descontos no relatório para envio no WhatsApp.
+- Notas que já estão em PDF permanecem como arquivos separados: baixe-as e envie junto com o PDF do relatório. Suas páginas não são convertidas em fotos pelo relatório.

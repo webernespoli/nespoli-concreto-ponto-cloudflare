@@ -142,12 +142,33 @@ async function manageEmpreitas(request, env, actor) {
 
 async function empreitaAttachments(request, db, author, path) {
   const maxBytes = 8 * 1024 * 1024;
+  if (request.method === 'PATCH' && path === '/api/empreitas/attachments') {
+    let body;
+    try { const raw = await request.text(); if (raw.length > 3000) return json({ error: 'Solicitação muito grande.' }, 413); body = JSON.parse(raw); }
+    catch { return json({ error: 'Solicitação inválida.' }, 400); }
+    if (!empreitaId(body?.id) || !['remove', 'restore'].includes(body.action)) return json({ error: 'Escolha um comprovante válido.' }, 400);
+    const row = await db.prepare('SELECT payload FROM empreita_attachments WHERE id = ?').bind(body.id).first();
+    if (!row) return json({ error: 'Comprovante não encontrado.' }, 404);
+    const meta = JSON.parse(row.payload), removing = body.action === 'remove';
+    if (Boolean(meta.removedAt) === removing) return json({ attachment: meta });
+    const reason = empreitaText(body.reason || '', 500);
+    if (reason === null || (removing && !reason)) return json({ error: 'Informe o motivo da retirada (até 500 caracteres).' }, 400);
+    const now = new Date().toISOString();
+    meta.history ||= [];
+    meta.history.push({ action: body.action, reason, date: now, actor: author });
+    if (removing) Object.assign(meta, { removedAt: now, removedBy: author, removalReason: reason });
+    else { delete meta.removedAt; delete meta.removedBy; delete meta.removalReason; }
+    const saved = await db.prepare('UPDATE empreita_attachments SET payload = ? WHERE id = ? AND payload = ? RETURNING payload').bind(JSON.stringify(meta), body.id, row.payload).first();
+    if (!saved) return json({ error: 'Outra pessoa atualizou o comprovante. Atualize a lista e confira.' }, 409);
+    return json({ attachment: JSON.parse(saved.payload) });
+  }
   if (request.method === 'GET') {
     const id = path.split('/').at(-1);
     if (!empreitaId(id)) return json({ error: 'Comprovante inválido.' }, 400);
     const row = await db.prepare('SELECT payload FROM empreita_attachments WHERE id = ?').bind(id).first();
     if (!row) return json({ error: 'Comprovante não encontrado.' }, 404);
     const meta = JSON.parse(row.payload);
+    if (meta.removedAt) return json({ error: 'Comprovante retirado. Ele não faz parte do relatório.' }, 404);
     const chunks = await db.prepare('SELECT bytes FROM empreita_attachment_chunks WHERE attachment_id = ? ORDER BY part').bind(id).all();
     const bytes = new Uint8Array(meta.size);
     let offset = 0;
