@@ -200,3 +200,9 @@ assert.equal(isBalanceCarryover({date:"2026-10-20",valueMode:"balance8h",status:
 
 assert.deepEqual(getClosePeriod("close20", new Date(2026, 10, 19)), {start:"2026-11-07",end:"2026-11-19"});
 assert.deepEqual(getClosePeriod("close20", new Date(2026, 11, 19)), {start:"2026-12-08",end:"2026-12-21"});
+for (const date of [new Date(2026,10,20),new Date(2026,10,21),new Date(2026,10,30),new Date(2026,11,5),new Date(2026,11,7)]) {
+  assert.equal(getCurrentCloseType(date), 'close7');
+  assert.deepEqual(getClosePeriod('close7',date), {start:'2026-11-20',end:'2026-12-07'});
+}
+assert.equal(getCurrentCloseType(new Date(2026,10,19)), 'close20');
+assert.deepEqual(getClosePeriod('close7',new Date(2026,11,22)), {start:'2026-12-22',end:'2027-01-07'});

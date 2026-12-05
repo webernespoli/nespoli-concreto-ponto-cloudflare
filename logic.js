@@ -208,9 +208,11 @@
       return `${y}-${m}-${d}`;
     };
     if (type === "close7") {
-      const cycleStartsThisMonth = day >= (year === 2026 && month === 9 ? 21 : 22);
+      const cycleStartDay = year === 2026 && month === 9 ? 21 : year === 2026 && month === 10 ? 20 : 22;
+      const cycleStartsThisMonth = day >= cycleStartDay;
       const start = new Date(year, cycleStartsThisMonth ? month : month - 1, 22);
       if (toISO(start) === "2026-10-22") start.setDate(21);
+      if (toISO(start) === "2026-11-22") start.setDate(20);
       const end = new Date(year, cycleStartsThisMonth ? month + 1 : month, 7);
       return { start: toISO(start), end: toISO(end) };
     }
@@ -228,7 +230,8 @@
 
   function getCurrentCloseType(baseDate = new Date()) {
     const day = baseDate.getDate();
-    const cycleStartDay = baseDate.getFullYear() === 2026 && baseDate.getMonth() === 9 ? 21 : 22;
+    const cycleStartDay = baseDate.getFullYear() === 2026 && baseDate.getMonth() === 9 ? 21
+      : baseDate.getFullYear() === 2026 && baseDate.getMonth() === 10 ? 20 : 22;
     return day <= 7 || day >= cycleStartDay ? "close7" : "close20";
   }
 

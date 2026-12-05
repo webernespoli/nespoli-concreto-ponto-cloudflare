@@ -1629,9 +1629,10 @@
       if (["paid", "pending"].includes(dom.filterStatus.value) && !(forReport && L.isAbsence(entry)) && (L.isAbsence(entry) || entry.status !== dom.filterStatus.value)) return false;
       const periodStart = dom.filterStart.value;
       const isNovemberSettlement = periodStart === "2026-11-07" && dom.filterEnd.value === "2026-11-19";
-      const previousPaidDay = isNovemberSettlement ? "2026-11-06"
+      const isDecemberSettlement = periodStart === "2026-11-20" && dom.filterEnd.value === "2026-12-07";
+      const previousPaidDay = isDecemberSettlement ? "2026-11-19" : isNovemberSettlement ? "2026-11-06"
         : /^\d{4}-\d{2}-21$/.test(periodStart) ? periodStart.slice(0, -2) + "20" : "";
-      const isPendingPreviousBalance = (forReport || isNovemberSettlement)
+      const isPendingPreviousBalance = (forReport || isNovemberSettlement || isDecemberSettlement)
         && previousPaidDay !== ""
         && entry.date === previousPaidDay
         && entry.status === "pending"
@@ -1823,7 +1824,9 @@
     dom.periodLabel.textContent = label;
     updateActivePaymentGroupButtons();
     const helpText = activePeriod === "close7"
-      ? start === "2026-10-21"
+      ? start === "2026-11-20" && end === "2026-12-07"
+        ? "Pagamento de 07/12: jornadas de 20/11 a 07/12 e saldo de horas excedentes ainda pendente de 19/11."
+        : start === "2026-10-21"
         ? "Novo ciclo: começa em 21/10, após o pagamento de 20/10. O relatório inclui o saldo de horas pendente de 20/10."
         : "Novo ciclo: começa no dia 22, após o pagamento do dia 21."
       : activePeriod === "close20"
