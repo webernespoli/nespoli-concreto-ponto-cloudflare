@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),L=require('./logic.js');
+const source=fs.readFileSync('app.js','utf8');
+const employee={id:'e',name:'Teste',dailyRate:150,rateHistory:[{id:'old',startDate:'0000-01-01',dailyRate:150}]};
+const dom=new Proxy({}, {get:(o,k)=>o[k]||(o[k]={value:''})});
+Object.entries({employeeId:'e',employeeName:'Teste',employeeCompany:'concrete',employeePaymentType:'daily',employeeRate:'180'}).forEach(([k,v])=>dom[k].value=v);
+let error='',saves=0;
+const ctx=vm.createContext({L,dom,state:{employees:[employee]},getEmployee:()=>employee,hideError:()=>{},showError:(_,msg)=>{error=msg},textValue:v=>v,formatPhone:v=>v,formatCPF:v=>v,formatCEP:v=>v,onlyDigits:v=>v.replace(/\D/g,''),todayISO:()=>'2026-12-05',uid:()=>String(Math.random()),toast:()=>{},saveState:()=>saves++,resetEmployeeForm:()=>{},renderAll:()=>{},updatePreview:()=>{}});
+const start=source.indexOf('  function saveEmployee(');vm.runInContext(source.slice(start,source.indexOf('  function handleEmployeeAction(',start)),ctx);
+const save=()=>vm.runInContext('saveEmployee({preventDefault(){}})',ctx);
+save();assert.match(error,/data/);assert.equal(saves,0);assert.equal(employee.rateHistory[0].dailyRate,150);
+dom.employeeRateStartDate.value='2026-11-25';save();assert.equal(saves,1);assert.equal(L.resolveRateHistory(employee.rateHistory,'2026-11-24'),150);assert.equal(L.resolveRateHistory(employee.rateHistory,'2026-11-25'),180);
+dom.employeeRate.value='200';save();assert.equal(saves,1);assert.equal(employee.rateHistory.length,2);
+dom.employeeRateStartDate.value='2027-01-01';save();assert.equal(L.resolveRateHistory(employee.rateHistory,'2026-12-31'),180);assert.equal(L.resolveRateHistory(employee.rateHistory,'2027-01-01'),200);
+dom.employeeRateStartDate.value='';save();assert.equal(employee.rateHistory.length,3);
+console.log('Alteração exige data, preserva diária anterior, aceita vigência futura e bloqueia data duplicada.');

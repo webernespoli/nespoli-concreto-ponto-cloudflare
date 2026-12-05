@@ -440,6 +440,11 @@
             <label for="employeeRate">Diária</label>
             <div class="currency-input"><span>R$</span><input id="employeeRate" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="150,00" required></div>
           </div>
+          <div class="field" id="employeeRateDateField">
+            <label for="employeeRateStartDate">Nova diária válida a partir de</label>
+            <input id="employeeRateStartDate" type="date">
+            <small>Ao mudar a diária, informe a data de início. As datas anteriores mantêm o valor antigo. Para corrigir uma data já cadastrada, use Diárias.</small>
+          </div>
           <div class="monthly-payment-fields" id="employeeMonthlyFields" hidden>
             <div class="field">
               <label for="employeeMonthlySalary">Salário mensal</label>
@@ -701,7 +706,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="logic.js?v=25"></script>
-  <script src="app.js?v=27"></script>
+  <script src="app.js?v=28"></script>
   <script src="users.js?v=1"></script>
   <script src="recovery.js?v=1"></script>
 </body>

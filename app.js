@@ -67,7 +67,7 @@
     filterEnd: $("#filterEnd"), filterStatus: $("#filterStatus"), recordsList: $("#recordsList"), emptyState: $("#emptyState"),
     absenceAlert: $("#absenceAlert"), absenceAlertText: $("#absenceAlertText"),
     employeesDialog: $("#employeesDialog"), employeeForm: $("#employeeForm"), employeeId: $("#employeeId"), employeeName: $("#employeeName"),
-    employeeCompany: $("#employeeCompany"), employeeRate: $("#employeeRate"), employeeRateField: $("#employeeRateField"), employeePaymentType: $("#employeePaymentType"),
+    employeeCompany: $("#employeeCompany"), employeeRate: $("#employeeRate"), employeeRateField: $("#employeeRateField"), employeeRateStartDate: $("#employeeRateStartDate"), employeeRateDateField: $("#employeeRateDateField"), employeePaymentType: $("#employeePaymentType"),
     employeePaySchedule: $("#employeePaySchedule"),
     employeePhone: $("#employeePhone"), employeeBirthDate: $("#employeeBirthDate"), employeeCpf: $("#employeeCpf"), employeeRg: $("#employeeRg"), employeePis: $("#employeePis"),
     employeeJobTitle: $("#employeeJobTitle"), employeeHireDate: $("#employeeHireDate"), employeeEmploymentStatus: $("#employeeEmploymentStatus"),
@@ -539,6 +539,7 @@
     dom.employeeBankHolder.value = profile.bank.holder;
     dom.employeePaymentType.value = employee.paymentType === "monthly" ? "monthly" : "daily";
     dom.employeePaySchedule.value = employee.paySchedule === "monthlyFifthWeekday" ? "monthlyFifthWeekday" : "period";
+    dom.employeeRateStartDate.value = "";
     dom.employeeRate.value = employee.dailyRate ? Number(employee.dailyRate).toFixed(2) : "";
     dom.employeeMonthlySalary.value = employee.monthlySalary ? Number(employee.monthlySalary).toFixed(2) : "";
     dom.employeeMonthlyHours.value = Number(employee.monthlyHours) || 220;
@@ -602,14 +603,23 @@
     const duplicateCpf = profile.cpf && state.employees.find((employee) => onlyDigits(employee.profile?.cpf) === onlyDigits(profile.cpf) && employee.id !== dom.employeeId.value);
     if (duplicateCpf) return showError(dom.employeeError, `Este CPF já está cadastrado para ${duplicateCpf.name}.`);
 
+    const rateStartDate = dom.employeeRateStartDate.value;
+    const rateEmployee = editing ? getEmployee(dom.employeeId.value) : null;
+    const rateChanged = rateEmployee && paymentType === "daily" && L.roundMoney(rate) !== Number(rateEmployee.dailyRate);
+    if (rateChanged && !rateStartDate) return showError(dom.employeeError, "Informe a data em que a nova diária começa a valer.");
+    if (paymentType === "daily" && rateStartDate && rateEmployee?.rateHistory.some(item => item.startDate === rateStartDate)) return showError(dom.employeeError, "Já existe uma diária nesta data. Use o botão Diárias para editar esse valor.");
+
     if (editing) {
       const employee = getEmployee(dom.employeeId.value);
       if (employee) {
         if (paymentType === "daily") {
           const dailyRate = L.roundMoney(rate);
-          if (!employee.rateHistory.length) employee.rateHistory.push({ id: uid(), startDate: "0000-01-01", dailyRate });
-          else employee.rateHistory.at(-1).dailyRate = dailyRate;
-          employee.dailyRate = dailyRate;
+          if (rateChanged || rateStartDate) {
+            if (!employee.rateHistory.length && Number(employee.dailyRate) > 0) employee.rateHistory.push({ id: uid(), startDate: "0000-01-01", dailyRate: Number(employee.dailyRate) });
+            employee.rateHistory.push({ id: uid(), startDate: rateStartDate, dailyRate });
+            employee.rateHistory.sort((a, b) => a.startDate.localeCompare(b.startDate));
+            employee.dailyRate = employee.rateHistory.at(-1).dailyRate;
+          }
         }
         Object.assign(employee, {
           name,
@@ -633,7 +643,7 @@
         paySchedule,
         profile,
         dailyRate,
-        rateHistory: paymentType === "daily" ? [{ id: uid(), startDate: "0000-01-01", dailyRate }] : [],
+        rateHistory: paymentType === "daily" ? [{ id: uid(), startDate: rateStartDate || "0000-01-01", dailyRate }] : [],
         monthlySalary: paymentType === "monthly" ? L.roundMoney(monthlySalary) : 0,
         monthlyHours: paymentType === "monthly" ? monthlyHours : 220,
         createdAt: new Date().toISOString()
@@ -774,6 +784,8 @@
     dom.employeePaySchedule.disabled = isService;
     const isMonthly = !isService && dom.employeePaymentType.value === "monthly";
     dom.employeeRateField.hidden = isMonthly;
+    dom.employeeRateDateField.hidden = isMonthly;
+    dom.employeeRateStartDate.disabled = isMonthly;
     dom.employeeRate.disabled = isMonthly;
     dom.employeeRate.required = !isMonthly;
     dom.employeeMonthlyFields.hidden = !isMonthly;
