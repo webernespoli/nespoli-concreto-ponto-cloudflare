@@ -73,7 +73,7 @@ await api('POST',{...create,id:'race'});const race=await work('race');
 const results=await Promise.all(['one','two'].map(commandId=>api('PUT',{id:'race',revision:race.revision,commandId,action:'advance',amountCents:100,date:'2026-12-04',note:'Concorrente'})));
 assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);assert.equal((await work('race')).advances.length,1);
 // A new work does not conflict with another notebook's work.
-assert.equal((await action('work-2','edit',{title:'Impossível',amountCents:10000})).status,400);
+assert.equal((await action('work-2','edit',{title:'Descrição corrigida',amountCents:10000})).status,200);
 const upload=async(id,bytes,name='nota.pdf',advance='vale-1')=>{
  const form=new FormData();form.set('id',id);form.set('workId','work-1');form.set('advanceId',advance);form.set('file',new File([bytes],name));
  return manageEmpreitas(new Request('https://test.example/api/empreitas/attachments',{method:'POST',body:form}),{DB},actor);
@@ -114,3 +114,20 @@ assert.ok(sql.prepare('SELECT COUNT(*) AS n FROM empreita_history').get().n>=6);
 console.log('Empreitas: PF/PJ, obras isoladas, descontos, centavos, conclusão, pagamento parcial/final, repetição e concorrência passaram.');
 console.log('Edição de desconto preserva ID, autoria original e vínculos; visualização inline de PDF preserva os bytes.');
 console.log('Comprovantes: PDF em partes, download íntegro, repetição, vínculo, tamanho e formato passaram. Controle de horas permaneceu intacto.');
+
+// Removal preserves all financial records and can be reversed, even after settlement.
+for (const id of ['race','work-2','work-1']) {
+ const before=await work(id);
+ const removal={id,revision:before.revision,commandId:crypto.randomUUID(),action:'remove'};
+ assert.equal((await api('PUT',removal)).status,200);
+ assert.equal((await api('PUT',removal)).status,200);
+ const removed=await work(id);assert.ok(removed.removedAt);assert.equal(removed.removedBy.login,'vitoria');
+ assert.deepEqual(removed.advances,before.advances);assert.deepEqual(removed.payments,before.payments);assert.equal(removed.amountCents,before.amountCents);
+ assert.equal((await action(id,'edit',{title:'Bloqueada',amountCents:before.amountCents})).status,409);
+ assert.equal((await api('PUT',{...removal,commandId:crypto.randomUUID()})).status,409);
+ assert.equal((await action(id,'restore')).status,200);assert.equal((await work(id)).removedAt,undefined);
+ assert.equal((await action(id,'edit',{title:'Nome corrigido',location:'Local corrigido',amountCents:before.amountCents})).status,200);
+ if(before.status!=='open')assert.equal((await action(id,'edit',{title:'Valor bloqueado',amountCents:before.amountCents+1})).status,400);
+}
+assert.equal(sql.prepare('SELECT payload FROM app_state').get().payload,original);
+console.log('Empreitas: editar identificação, remover/restaurar com histórico e pagamentos preservados; conflitos protegidos.');

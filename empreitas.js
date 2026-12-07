@@ -51,11 +51,15 @@
     const documentLabel=contractor?.kind==='person'?'CPF':'CNPJ';
     return `<section class="report-parties" aria-label="Empresas do fechamento"><div class="report-party"><span>Contratante / pagadora</span><strong>Nespoli Serviços</strong><p>CNPJ: 50.859.469/0001-59</p></div><div class="report-party"><span>Empreiteira / favorecida</span><strong>${esc(contractor?.name || work.contractorName)}</strong>${document?`<p>${documentLabel}: ${esc(document)}</p>`:''}</div></section>`;
   }
+  function attachmentDescription(attachment) {
+    const work=data.works?.find(w=>w.id===attachment.workId);
+    return work?.advances.find(a=>a.id===attachment.advanceId)?.note || 'Comprovante do desconto';
+  }
   function attachmentMarkup(attachments) {
     return attachments.filter(a=>!a.removedAt).map(a=>{
       const url=`/api/empreitas/attachments/${encodeURIComponent(a.id)}`;
-      const photo=a.type.startsWith('image/')?'':`<p class="print-pdf-note">Nota em PDF: ${esc(a.name)}. Enviar este arquivo como anexo junto com o relatório.</p>`;
-      return `<div class="attachment-card ${a.type.startsWith('image/')?'attachment-photo':'attachment-document'}"><span>${esc(a.name)} · ${(a.size/1024).toFixed(0)} KB</span><div class="actions"><button type="button" data-view-attachment="${esc(a.id)}">${a.type==='application/pdf'?'Ver PDF':'Ver foto'}</button><a class="action-link" href="${url}" download>Baixar</a><button type="button" data-remove-attachment="${esc(a.id)}">Retirar comprovante errado</button></div>${photo}</div>`;
+      const photo=a.type.startsWith('image/')?'':`<p class="print-pdf-note">Nota em PDF: ${esc(attachmentDescription(a))}. Enviar este arquivo como anexo junto com o relatório.</p>`;
+      return `<div class="attachment-card ${a.type.startsWith('image/')?'attachment-photo':'attachment-document'}"><span>${esc(attachmentDescription(a))} · ${(a.size/1024).toFixed(0)} KB</span><div class="actions"><button type="button" data-view-attachment="${esc(a.id)}">${a.type==='application/pdf'?'Ver PDF':'Ver foto'}</button><a class="action-link" href="${url}" download>Baixar</a><button type="button" data-remove-attachment="${esc(a.id)}">Retirar comprovante errado</button></div>${photo}</div>`;
     }).join('');
   }
   function activeAdvanceReferences(work) {
@@ -67,18 +71,19 @@
     const photos=data.attachments.filter(a=>a.workId===work.id&&!a.removedAt&&a.type.startsWith('image/')&&references.has(a.advanceId))
       .sort((a,b)=>references.get(a.advanceId)-references.get(b.advanceId)||a.name.localeCompare(b.name,'pt-BR'));
     if(!photos.length)return '';
-    return `<section class="report-proof-sheet"><h3>Comprovantes dos descontos</h3><div class="proof-grid">${photos.map(a=>`<div class="proof-cell"><figure class="report-photo"><img class="report-attachment-photo" src="/api/empreitas/attachments/${encodeURIComponent(a.id)}?view=1" alt="${esc(a.name)}"></figure><p class="proof-caption">Desconto #${references.get(a.advanceId)} · ${esc(a.name)}</p></div>`).join('')}</div></section>`;
+    return `<section class="report-proof-sheet"><h3>Comprovantes dos descontos</h3><div class="proof-grid">${photos.map(a=>`<div class="proof-cell"><figure class="report-photo"><img class="report-attachment-photo" src="/api/empreitas/attachments/${encodeURIComponent(a.id)}?view=1" alt="${esc(attachmentDescription(a))}"></figure><p class="proof-caption">Desconto #${references.get(a.advanceId)} · ${esc(attachmentDescription(a))}</p></div>`).join('')}</div></section>`;
   }
   function removedAttachmentsMarkup(work) {
     const removed=data.attachments.filter(a=>a.workId===work.id&&a.removedAt);
     if(!removed.length)return '';
-    return `<details class="removed-attachments"><summary>Comprovantes retirados (${removed.length})</summary>${removed.map(a=>`<div class="attachment-card"><p>${esc(a.name)}</p><small>Motivo: ${esc(a.removalReason)}</small><div class="actions"><button type="button" data-restore-attachment="${esc(a.id)}">Restaurar comprovante</button></div></div>`).join('')}</details>`;
+    return `<details class="removed-attachments"><summary>Comprovantes retirados (${removed.length})</summary>${removed.map(a=>`<div class="attachment-card"><p>${esc(attachmentDescription(a))}</p><small>Motivo: ${esc(a.removalReason)}</small><div class="actions"><button type="button" data-restore-attachment="${esc(a.id)}">Restaurar comprovante</button></div></div>`).join('')}</details>`;
   }
   async function printReport() {
     const workId=selected;
     notice('Preparando relatório com as fotos…');
     if(!await load(false))return;
     selected=workId;render();
+    if(!selectedWork()||selectedWork().removedAt)return notice('Esta empreita foi removida. Restaure antes de emitir o relatório.',true);
     try {
       const photos=[...$('detail').querySelectorAll('.report-attachment-photo')].filter(image=>!image.closest('.cancelled'));
       await Promise.all(photos.map(image=>image.decode()));
@@ -90,15 +95,15 @@
   function viewAttachment(id) {
     const attachment=data.attachments.find(a=>a.id===id&&!a.removedAt);if(!attachment)return;
     const url=`/api/empreitas/attachments/${encodeURIComponent(attachment.id)}`;
-    $('viewerTitle').textContent=attachment.name;
+    $('viewerTitle').textContent=attachmentDescription(attachment);
     $('viewerDownload').href=url;
     $('viewerMessage').textContent='';
     const content=$('viewerContent');content.replaceChildren();
     if(attachment.type==='application/pdf') {
-      const frame=document.createElement('iframe');frame.src=`${url}?view=1`;frame.title=attachment.name;content.append(frame);
+      const frame=document.createElement('iframe');frame.src=`${url}?view=1`;frame.title=attachmentDescription(attachment);content.append(frame);
       $('viewerMessage').textContent='Se o seu navegador não exibir o PDF, use Baixar arquivo.';
     } else {
-      const image=document.createElement('img');image.alt=attachment.name;image.src=`${url}?view=1`;
+      const image=document.createElement('img');image.alt=attachmentDescription(attachment);image.src=`${url}?view=1`;
       image.addEventListener('error',()=>{$('viewerMessage').textContent='Não foi possível carregar a imagem. Confira sua conexão e o acesso ao sistema.';});
       content.append(image);
     }
@@ -106,16 +111,17 @@
   }
   function render() {
     const search=$('search').value.toLocaleLowerCase('pt-BR'), status=$('statusFilter').value;
-    const works=data.works.filter(w=>(status==='all'||w.status===status)&&`${w.title} ${w.contractorName}`.toLocaleLowerCase('pt-BR').includes(search)).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+    const works=data.works.filter(w=>(status==='removed'?Boolean(w.removedAt):!w.removedAt&&(status==='all'||w.status===status))&&`${w.title} ${w.contractorName}`.toLocaleLowerCase('pt-BR').includes(search)).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
     $('works').innerHTML=works.length ? works.map(w=>`<button type="button" class="work-card ${w.id===selected?'selected':''}" data-work="${esc(w.id)}"><strong>${esc(w.title)}</strong><small>${esc(w.contractorName)}</small><small>${esc(statusLabel(w.status))} · Saldo ${money(summary(w).balance)}</small></button>`).join('') : '<p class="subtle">Nenhuma obra encontrada.</p>';
     const work=selectedWork();
     if(!work){$('detail').innerHTML='<div class="empty"><h2>Selecione uma empreita</h2><p>Cadastre o empreiteiro e a obra para começar.</p></div>';return;}
+    if(work.removedAt){$('detail').innerHTML=`<h2>${esc(work.title)}</h2><p>Empreita removida da lista e dos relatórios. O histórico foi preservado.</p><div class="actions"><button type="button" data-action="restore">Restaurar empreita</button></div>`;return;}
     const totals=summary(work);
     const attachments=advance=>attachmentMarkup(data.attachments.filter(a=>a.workId===work.id&&a.advanceId===advance.id));
     const advances=[...work.advances].sort((a,b)=>a.date.localeCompare(b.date)||a.createdAt.localeCompare(b.createdAt));
     const advanceReferences=activeAdvanceReferences(work);
     const payments=[...work.payments].sort((a,b)=>a.date.localeCompare(b.date)||a.createdAt.localeCompare(b.createdAt));
-    $('detail').innerHTML=`<div class="report-heading">Fechamento de empreita</div>${reportPartiesMarkup(work)}<span class="badge ${work.status==='settled'?'paid':''}">${esc(statusLabel(work.status))}</span><h2>${esc(work.title)}</h2><p>${esc(work.contractorName)}</p>${work.location?`<p class="subtle">${esc(work.location)}</p>`:''}${work.completedDate?`<p class="subtle">Conclusão: ${dateBR(work.completedDate)}</p>`:''}<div class="totals"><div class="total"><span>${work.status==='open'?'Valor combinado':'Valor final da obra'}</span><strong>${money(work.amountCents)}</strong></div><div class="total"><span>Vales / produtos / descontos</span><strong>${money(totals.advances)}</strong></div><div class="total"><span>Pagamentos do saldo já realizados</span><strong>${money(totals.payments)}</strong></div><div class="total balance"><span>${totals.balance<0?'Adiantamentos acima do valor da obra':`Valor líquido a pagar a ${esc(work.contractorName)}`}</span><strong>${money(totals.balance)}</strong></div></div>${totals.balance<0?'<p class="notice error">Os descontos ultrapassam o valor da obra. Confira o acerto com o empreiteiro; não há pagamento positivo disponível.</p>':''}<div class="actions">${work.status==='open'?'<button type="button" data-action="edit">Editar obra</button><button type="button" data-action="advance">Adicionar vale / desconto</button><button type="button" data-action="complete" class="primary">Concluir obra</button>':''}${work.status==='completed'&&totals.balance>0?'<button type="button" data-action="payment" class="primary">Registrar pagamento</button>':''}${work.status!=='open'&&work.payments.length===0?'<button type="button" data-action="reopen">Reabrir para corrigir</button>':''}<button type="button" data-action="print">Imprimir / salvar PDF</button></div><h3>Vales, descontos e comprovantes</h3><div class="ledger">${advances.map(a=>`<article class="ledger-item ${a.cancelledAt?'cancelled':''}"><div class="ledger-top"><span><span class="print-discount-reference">#${advanceReferences.get(a.id)||''} · </span>${dateBR(a.date)} · ${esc(kindLabel(a.kind))}</span><strong>${money(a.amountCents)}</strong></div><p>${esc(a.note)}</p><small>Lançado por ${esc(a.createdBy.name)}</small>${a.cancelledAt?`<p>Cancelado: ${esc(a.cancellationReason)}</p>`:''}<div class="attachments">${attachments(a)}</div><div class="actions"><button type="button" data-action="attach" data-id="${esc(a.id)}">Anexar comprovante</button>${work.status==='open'&&!a.cancelledAt?`<button type="button" data-action="editAdvance" data-id="${esc(a.id)}">Editar desconto</button><button type="button" data-action="cancel" data-id="${esc(a.id)}">Retirar desconto errado</button>`:''}</div></article>`).join('')||'<p class="subtle">Nenhum desconto nesta obra.</p>'}</div>${reportPhotoSheetMarkup(work)}${removedAttachmentsMarkup(work)}<h3>Pagamentos realizados</h3><div class="ledger">${payments.map(p=>`<article class="ledger-item"><div class="ledger-top"><span>${dateBR(p.date)}</span><strong>${money(p.amountCents)}</strong></div><p>${esc(p.note||'Pagamento do saldo da empreita')}</p><small>Registrado por ${esc(p.createdBy.name)}</small></article>`).join('')||'<p class="subtle">Nenhum pagamento do saldo registrado.</p>'}</div><p class="subtle">Atualizado em ${new Date(work.updatedAt).toLocaleString('pt-BR')} por ${esc(work.updatedBy.name)}.</p>`;
+    $('detail').innerHTML=`<div class="report-heading">Fechamento de empreita</div>${reportPartiesMarkup(work)}<span class="badge ${work.status==='settled'?'paid':''}">${esc(statusLabel(work.status))}</span><h2>${esc(work.title)}</h2><p>${esc(work.contractorName)}</p>${work.location?`<p class="subtle">${esc(work.location)}</p>`:''}${work.completedDate?`<p class="subtle">Conclusão: ${dateBR(work.completedDate)}</p>`:''}<div class="totals"><div class="total"><span>${work.status==='open'?'Valor combinado':'Valor final da obra'}</span><strong>${money(work.amountCents)}</strong></div><div class="total"><span>Vales / produtos / descontos</span><strong>${money(totals.advances)}</strong></div><div class="total"><span>Pagamentos do saldo já realizados</span><strong>${money(totals.payments)}</strong></div><div class="total balance"><span>${totals.balance<0?'Adiantamentos acima do valor da obra':`Valor líquido a pagar a ${esc(work.contractorName)}`}</span><strong>${money(totals.balance)}</strong></div></div>${totals.balance<0?'<p class="notice error">Os descontos ultrapassam o valor da obra. Confira o acerto com o empreiteiro; não há pagamento positivo disponível.</p>':''}<div class="actions"><button type="button" data-action="edit">Editar empreita</button><button type="button" data-action="remove">Remover empreita</button>${work.status==='open'?'<button type="button" data-action="advance">Adicionar vale / desconto</button><button type="button" data-action="complete" class="primary">Concluir obra</button>':''}${work.status==='completed'&&totals.balance>0?'<button type="button" data-action="payment" class="primary">Registrar pagamento</button>':''}${work.status!=='open'&&work.payments.length===0?'<button type="button" data-action="reopen">Reabrir para corrigir</button>':''}<button type="button" data-action="print">Imprimir / salvar PDF</button></div><h3>Vales, descontos e comprovantes</h3><div class="ledger">${advances.map(a=>`<article class="ledger-item ${a.cancelledAt?'cancelled':''}"><div class="ledger-top"><span><span class="print-discount-reference">#${advanceReferences.get(a.id)||''} · </span>${dateBR(a.date)} · ${esc(kindLabel(a.kind))}</span><strong>${money(a.amountCents)}</strong></div><p>${esc(a.note)}</p><small>Lançado por ${esc(a.createdBy.name)}</small>${a.cancelledAt?`<p>Cancelado: ${esc(a.cancellationReason)}</p>`:''}<div class="attachments">${attachments(a)}</div><div class="actions"><button type="button" data-action="attach" data-id="${esc(a.id)}">Anexar comprovante</button>${work.status==='open'&&!a.cancelledAt?`<button type="button" data-action="editAdvance" data-id="${esc(a.id)}">Editar desconto</button><button type="button" data-action="cancel" data-id="${esc(a.id)}">Retirar desconto errado</button>`:''}</div></article>`).join('')||'<p class="subtle">Nenhum desconto nesta obra.</p>'}</div>${reportPhotoSheetMarkup(work)}${removedAttachmentsMarkup(work)}<h3>Pagamentos realizados</h3><div class="ledger">${payments.map(p=>`<article class="ledger-item"><div class="ledger-top"><span>${dateBR(p.date)}</span><strong>${money(p.amountCents)}</strong></div><p>${esc(p.note||'Pagamento do saldo da empreita')}</p><small>Registrado por ${esc(p.createdBy.name)}</small></article>`).join('')||'<p class="subtle">Nenhum pagamento do saldo registrado.</p>'}</div><p class="subtle">Atualizado em ${new Date(work.updatedAt).toLocaleString('pt-BR')} por ${esc(work.updatedBy.name)}.</p>`;
   }
   function openDialog(id, context={}) {
     const dialog=$(id), form=dialog.querySelector('form'); form.reset();form.querySelector('.form-error').textContent='';
@@ -135,12 +141,17 @@
     $('workDialogTitle').textContent=edit?'Editar empreita':'Nova empreita';
     $('workContractor').innerHTML=data.contractors.map(c=>`<option value="${esc(c.id)}">${esc(c.name)} · ${c.kind==='company'?'Empresa':'Pessoa física'}</option>`).join('');
     $('workContractor').disabled=edit;
+    $('workAmount').disabled=edit&&work.status!=='open';
     if(edit){$('workContractor').value=work.contractorId;$('workTitle').value=work.title;$('workLocation').value=work.location;$('workAmount').value=amountText(work.amountCents);}
   }
   function openWorkAction(action, advanceId) {
     const work=selectedWork();if(!work)return;
     const context={workId:work.id,revision:work.revision,advanceId};
     if(action==='print'){printReport();return;}
+    if(['remove','restore'].includes(action)){
+      if(!confirm(action==='remove'?'Remover esta empreita da lista e dos relatórios? Os dados serão guardados e poderão ser restaurados.':'Restaurar esta empreita?'))return;
+      send('/api/empreitas/works',{id:work.id,revision:work.revision,commandId:uid(),action},'PUT').then(result=>{data.works=data.works.map(w=>w.id===result.work.id?result.work:w);selected='';render();notice(action==='remove'?'Empreita removida. Para restaurar, selecione Removidas no filtro Situação.':'Empreita restaurada.');}).catch(error=>notice(error.message,true));return;
+    }
     if(action==='reopen'){
       if(!confirm('Reabrir esta obra para corrigir os valores ou descontos? Nenhum pagamento pode ter sido registrado.'))return;
       send('/api/empreitas/works',{id:work.id,revision:work.revision,commandId:uid(),action:'reopen'},'PUT').then(result=>{data.works=data.works.map(w=>w.id===result.work.id?result.work:w);render();notice('Obra reaberta para correção.');}).catch(error=>notice(error.message,true));

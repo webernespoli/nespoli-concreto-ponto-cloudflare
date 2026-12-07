@@ -96,16 +96,21 @@ async function manageEmpreitas(request, env, actor) {
   // Retrying after a lost response must never create a second advance/payment.
   if (work.commands.includes(body.commandId)) return json({ work });
   if (!Number.isSafeInteger(body.revision) || body.revision !== work.revision) return json({ error: 'Outra pessoa atualizou esta obra. Atualize a lista e confira os valores antes de tentar novamente.' }, 409);
-  if (work.status === 'settled' && !(body.action === 'reopen' && work.payments.length === 0)) return json({ error: 'Esta obra já foi quitada. O histórico está preservado.' }, 409);
+  if (work.removedAt && !['restore', 'remove'].includes(body.action)) return json({ error: 'Restaure a empreita antes de alterar seus lançamentos.' }, 409);
+  if (work.status === 'settled' && !['remove', 'restore', 'edit'].includes(body.action) && !(body.action === 'reopen' && work.payments.length === 0)) return json({ error: 'Esta obra já foi quitada. O histórico está preservado.' }, 409);
   const note = empreitaText(body.note || '', 500);
   if (note === null) return json({ error: 'A observação deve ter até 500 caracteres.' }, 400);
-  if (body.action === 'reopen') {
+  if (body.action === 'remove') {
+    if (!work.removedAt) Object.assign(work, { removedAt: now, removedBy: author });
+  } else if (body.action === 'restore') {
+    delete work.removedAt; delete work.removedBy;
+  } else if (body.action === 'reopen') {
     if (work.status === 'open' || work.payments.length > 0) return json({ error: 'Só é possível reabrir uma obra concluída sem pagamento registrado.' }, 400);
     work.status = 'open';
     delete work.completedDate; delete work.completionNote; delete work.completedBy;
   } else if (body.action === 'edit') {
     const title = empreitaText(body.title, 180), location = empreitaText(body.location || '', 300);
-    if (work.status !== 'open' || !title || location === null || !empreitaCents(body.amountCents)) return json({ error: 'Confira o valor e os dados da obra em andamento.' }, 400);
+    if (!title || location === null || !empreitaCents(body.amountCents) || (work.status !== 'open' && body.amountCents !== work.amountCents)) return json({ error: 'Confira o valor e os dados da obra em andamento.' }, 400);
     Object.assign(work, { title, location, amountCents: body.amountCents });
   } else if (body.action === 'advance') {
     if (work.status !== 'open' || !empreitaCents(body.amountCents) || body.amountCents === 0 || !empreitaDate(body.date) || !note) return json({ error: 'Informe data, valor positivo e descrição do vale. A obra precisa estar em andamento.' }, 400);
@@ -190,7 +195,7 @@ async function empreitaAttachments(request, db, author, path) {
   if (!empreitaId(id) || !empreitaId(workId) || !empreitaId(advanceId) || !file || typeof file.arrayBuffer !== 'function') return json({ error: 'Selecione o desconto e o comprovante.' }, 400);
   if (!file.size || file.size > maxBytes) return json({ error: 'Use arquivos de até 8 MB.' }, 413);
   const workRow = await db.prepare('SELECT * FROM empreita_works WHERE id = ?').bind(workId).first();
-  if (!workRow || !empreitaRecord(workRow).advances.some(row => row.id === advanceId)) return json({ error: 'Desconto não encontrado nesta obra.' }, 404);
+  if (!workRow || empreitaRecord(workRow).removedAt || !empreitaRecord(workRow).advances.some(row => row.id === advanceId)) return json({ error: 'Desconto não encontrado nesta obra.' }, 404);
   const existing = await db.prepare('SELECT payload FROM empreita_attachments WHERE id = ?').bind(id).first();
   if (existing) {
     const saved = JSON.parse(existing.payload);

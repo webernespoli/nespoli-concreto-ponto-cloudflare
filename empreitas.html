@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="pt-BR">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0b3766"><title>Empreitas | Nespoli Serviços</title><link rel="stylesheet" href="/empreitas.css?v=5"><script src="/empreitas.js?v=6" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0b3766"><title>Empreitas | Nespoli Serviços</title><link rel="stylesheet" href="/empreitas.css?v=5"><script src="/empreitas.js?v=7" defer></script></head>
 <body>
 <header class="bar"><div class="brand"><img src="/logo-nespoli-bi.svg" alt="Nespoli BI"><div><span>NESPOLI SERVIÇOS</span><h1>Empreitas</h1></div></div><nav aria-label="Módulos"><a href="/">Controle de horas</a><button id="refresh" type="button">Atualizar</button><button id="export" type="button">Exportar dados</button></nav></header>
 <main>
 <div class="heading"><div><p class="eyebrow">OBRAS E EMPREITEIROS</p><h2>Do adiantamento ao acerto final.</h2><p>Controle cada obra, desconte os vales e guarde os comprovantes.</p></div><div class="actions"><button id="newContractor" type="button">Cadastrar empreiteiro</button><button id="newWork" type="button" class="primary">Nova empreita</button></div></div>
 <p id="message" class="notice" role="status" aria-live="polite">Conectando à nuvem…</p>
-<div class="layout"><aside class="panel"><label for="search">Buscar obra ou empreiteiro</label><input id="search" type="search" placeholder="Nome da obra ou responsável"><label for="statusFilter">Situação</label><select id="statusFilter"><option value="all">Todas as obras</option><option value="open">Em andamento</option><option value="completed">Concluídas, com saldo</option><option value="settled">Quitadas</option></select><div id="works" class="work-list"></div></aside>
+<div class="layout"><aside class="panel"><label for="search">Buscar obra ou empreiteiro</label><input id="search" type="search" placeholder="Nome da obra ou responsável"><label for="statusFilter">Situação</label><select id="statusFilter"><option value="all">Todas as obras</option><option value="open">Em andamento</option><option value="completed">Concluídas, com saldo</option><option value="settled">Quitadas</option><option value="removed">Removidas (restaurar)</option></select><div id="works" class="work-list"></div></aside>
 <section id="detail" class="panel detail" aria-live="polite"><div class="empty"><h2>Selecione uma empreita</h2><p>Cadastre o empreiteiro e a obra para começar.</p></div></section></div>
 <p class="footer">Nespoli Serviços · CNPJ: 50.859.469/0001-59 · Desenvolvido por NESPOLI BI</p>
 </main>
