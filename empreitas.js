@@ -49,7 +49,7 @@
     const contractor=data.contractors.find(c=>c.id===work.contractorId);
     const document=contractor?.document || '';
     const documentLabel=contractor?.kind==='person'?'CPF':'CNPJ';
-    return `<section class="report-parties" aria-label="Empresas do fechamento"><div class="report-party"><span>Contratante / pagadora</span><strong>Nespoli Serviços</strong></div><div class="report-party"><span>Empreiteira / favorecida</span><strong>${esc(contractor?.name || work.contractorName)}</strong>${document?`<p>${documentLabel}: ${esc(document)}</p>`:''}</div></section>`;
+    return `<section class="report-parties" aria-label="Empresas do fechamento"><div class="report-party"><span>Contratante / pagadora</span><strong>Nespoli Serviços</strong><p>CNPJ: 50.859.469/0001-59</p></div><div class="report-party"><span>Empreiteira / favorecida</span><strong>${esc(contractor?.name || work.contractorName)}</strong>${document?`<p>${documentLabel}: ${esc(document)}</p>`:''}</div></section>`;
   }
   function attachmentMarkup(attachments) {
     return attachments.filter(a=>!a.removedAt).map(a=>{
