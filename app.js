@@ -1651,7 +1651,7 @@
         && !L.isAbsence(entry)
         && entry.valueMode === "balance8h"
         && getEmployee(entry.employeeId)?.paySchedule !== "monthlyFifthWeekday"
-        && calculateEntry(entry).balanceMinutes > 0;
+        && (calculateEntry(entry).balanceMinutes > 0 || (isDecemberSettlement && calculateEntry(entry).balanceMinutes < 0));
       const isCarryover = isPendingPreviousBalance || L.isBalanceCarryover(entry, periodStart, activePeriod);
       const belongsToFollowingPeriod = entry.carryToNextPeriod === true || (entry.valueMode === "balance8h" && /-21$/.test(String(entry.date || "")));
       if (activePeriod === "close20" && belongsToFollowingPeriod) return false;
@@ -1837,7 +1837,7 @@
     updateActivePaymentGroupButtons();
     const helpText = activePeriod === "close7"
       ? start === "2026-11-20" && end === "2026-12-07"
-        ? "Pagamento de 07/12: jornadas de 20/11 a 07/12 e saldo de horas excedentes ainda pendente de 19/11."
+        ? "Pagamento de 07/12: jornadas de 20/11 a 07/12 e saldo de horas positivo ou negativo ainda pendente de 19/11."
         : start === "2026-10-21"
         ? "Novo ciclo: começa em 21/10, após o pagamento de 20/10. O relatório inclui o saldo de horas pendente de 20/10."
         : "Novo ciclo: começa no dia 22, após o pagamento do dia 21."
