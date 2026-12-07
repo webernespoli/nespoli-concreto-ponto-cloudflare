@@ -450,6 +450,7 @@
     $$("[data-period]").forEach((button) => button.addEventListener("click", () => applyQuickPeriod(button.dataset.period)));
     $$("[data-pay-group]").forEach((button) => button.addEventListener("click", () => {
       dom.filterPaySchedule.value = button.dataset.payGroup;
+      syncPaymentGroupPeriod();
       renderMainEmployeeFilter();
       renderDashboard();
     }));
@@ -491,6 +492,7 @@
     $("#clearAdvanceFiltersBtn").addEventListener("click", clearAdvanceFilters);
     [dom.filterStart, dom.filterEnd].forEach((input) => input.addEventListener("change", () => { activePeriod = "custom"; updateActiveChips(); renderDashboard(); }));
     dom.filterPaySchedule.addEventListener("change", () => {
+      syncPaymentGroupPeriod();
       renderMainEmployeeFilter();
       renderDashboard();
     });
@@ -1019,6 +1021,7 @@
     dom.advanceFilterEnd.value = "";
     dom.advanceFilterStatus.value = savedAdvance.status;
     dom.filterPaySchedule.value = employee.paySchedule === "monthlyFifthWeekday" ? "fifthWeekday" : "hours";
+    syncPaymentGroupPeriod();
     dom.filterStatus.value = "all";
     renderMainEmployeeFilter(employee.id);
     resetAdvanceForm();
@@ -1215,6 +1218,7 @@
     if (!getFilteredEntries().includes(savedEntry)) {
       if (!employeeMatchesPayGroup(employee.id)) {
         dom.filterPaySchedule.value = employee.paySchedule === "monthlyFifthWeekday" ? "fifthWeekday" : "hours";
+    syncPaymentGroupPeriod();
       }
       renderMainEmployeeFilter(employee.id);
       dom.filterStatus.value = "all";
@@ -1800,9 +1804,26 @@
 
   function displayEmployeeName(id, entry) { return getEmployee(id)?.name || entry?.employeeNameSnapshot || "Colaborador removido"; }
 
+  function paymentGroupPeriod(type, date = new Date()) {
+    const period = L.getClosePeriod(type, date);
+    if (type === "close7" && dom.filterPaySchedule.value === "fifthWeekday" && period.end === "2026-12-07") {
+      return { start: "2026-11-07", end: "2026-12-07" };
+    }
+    return period;
+  }
+
+  function syncPaymentGroupPeriod() {
+    if (["close7", "close20", "month"].includes(activePeriod)) {
+      const period = paymentGroupPeriod(activePeriod);
+      dom.filterStart.value = period.start;
+      dom.filterEnd.value = period.end;
+    }
+    updateQuickPeriodLabels();
+  }
+
   function applyQuickPeriod(type) {
     activePeriod = type;
-    const period = L.getClosePeriod(type, new Date());
+    const period = paymentGroupPeriod(type);
     dom.filterStart.value = period.start;
     dom.filterEnd.value = period.end;
     dom.filterEmployee.value = "all";
@@ -1817,8 +1838,8 @@
 
   function updateQuickPeriodLabels() {
     const now = new Date();
-    dom.close7Range.textContent = compactPeriodRange(L.getClosePeriod("close7", now));
-    dom.close20Range.textContent = compactPeriodRange(L.getClosePeriod("close20", now));
+    dom.close7Range.textContent = compactPeriodRange(paymentGroupPeriod("close7", now));
+    dom.close20Range.textContent = compactPeriodRange(paymentGroupPeriod("close20", now));
   }
 
   function updateActiveChips() { $$("[data-period]").forEach((button) => button.classList.toggle("active", button.dataset.period === activePeriod)); }
@@ -1836,7 +1857,9 @@
     dom.periodLabel.textContent = label;
     updateActivePaymentGroupButtons();
     const helpText = activePeriod === "close7"
-      ? start === "2026-11-20" && end === "2026-12-07"
+      ? dom.filterPaySchedule.value === "fifthWeekday" && start === "2026-11-07" && end === "2026-12-07"
+        ? "5º dia útil: jornadas e vales de 07/11 a 07/12. Pagamento anterior realizado em 06/11."
+        : start === "2026-11-20" && end === "2026-12-07"
         ? "Pagamento de 07/12: jornadas de 20/11 a 07/12 e saldo de horas positivo ou negativo ainda pendente de 19/11."
         : start === "2026-10-21"
         ? "Novo ciclo: começa em 21/10, após o pagamento de 20/10. O relatório inclui o saldo de horas pendente de 20/10."
