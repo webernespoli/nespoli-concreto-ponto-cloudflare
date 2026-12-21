@@ -50,6 +50,7 @@
           </button>
           <button class="chip" data-period="month" type="button">Este mês</button>
           <button class="chip" data-period="all" type="button">Todos</button>
+          <button class="chip" id="settlementBtn" type="button">Fechamento / acerto por dispensa</button>
         </div>
       </div>
 
@@ -647,6 +648,17 @@
     <div id="printableReport" class="printable-report"></div>
   </dialog>
 
+  <dialog id="settlementDialog" class="dialog payment-dialog">
+    <div class="dialog-header"><div><p class="eyebrow accent">FECHAMENTO ESPECIAL</p><h2>Acerto por dispensa</h2></div><button class="close-btn" data-close="settlementDialog" type="button" aria-label="Fechar">×</button></div>
+    <form id="settlementForm" class="bulk-payment-form">
+      <p>Selecione Vitória, Elisangela ou outro colaborador para conferir as jornadas e os vales pendentes até a data do acerto. Faça um fechamento para cada pessoa.</p>
+      <div class="field"><label for="settlementEmployee">Colaborador</label><select id="settlementEmployee" required></select></div>
+      <div class="field"><label for="settlementDate">Data de corte do acerto</label><input id="settlementDate" type="date" required><small>Considera apenas as jornadas e os vales registrados. Valores já pagos ficam fora.</small></div>
+      <div id="settlementError" class="form-error" role="alert" hidden></div>
+      <div class="form-actions"><button class="btn btn-secondary" data-close="settlementDialog" type="button">Cancelar</button><button class="btn btn-primary" type="submit">Conferir fechamento</button></div>
+    </form>
+  </dialog>
+
   <dialog id="bulkPaymentDialog" class="dialog payment-dialog">
     <div class="dialog-header">
       <div><p class="eyebrow accent">PAGAMENTO DO COLABORADOR</p><h2>Finalizar como pago</h2></div>
@@ -706,7 +718,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="logic.js?v=25"></script>
-  <script src="app.js?v=30"></script>
+  <script src="app.js?v=31"></script>
   <script src="users.js?v=1"></script>
   <script src="recovery.js?v=1"></script>
 </body>

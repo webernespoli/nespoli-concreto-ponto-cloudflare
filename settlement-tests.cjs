@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),L=require('./logic.js');
+const src=fs.readFileSync('app.js','utf8');
+const entry=(id,employeeId,date,value,status='pending')=>({id,employeeId,date,value,status});
+const entries=[entry('v','vitoria','2026-12-21',150),entry('old','vitoria','2026-11-01',20),entry('neg','vitoria','2026-12-19',-10),entry('paid','vitoria','2026-12-07',150,'paid'),entry('future','vitoria','2026-12-22',150),entry('e','elisangela','2026-12-21',180),{...entry('absence','vitoria','2026-12-20',0),recordType:'absence'}];
+const advances=[{id:'a',employeeId:'vitoria',date:'2026-12-10',value:30,status:'pending'},{id:'ap',employeeId:'vitoria',date:'2026-12-07',value:18,status:'paid'},{id:'af',employeeId:'vitoria',date:'2026-12-22',value:20,status:'pending'},{id:'ae',employeeId:'elisangela',date:'2026-12-21',value:15,status:'pending'}];
+let error='',saved=0;
+const ctx=vm.createContext({L,state:{entries,advances},calculateEntry:e=>({valid:!e.invalid,finalValue:e.value}),dom:{bulkPaymentDate:{value:'2026-12-21'},bulkPaymentError:{},bulkPaymentDialog:{close(){}}},activeSettlement:null,activeBulkPaymentEntryIds:[],activeBulkPaymentAdvanceIds:[],hideError(){},showError:(_,message)=>error=message,saveState:()=>saved++,renderDashboard(){},toast(){},dateBR:s=>s,Date,JSON});
+let start=src.indexOf('  function settlementItems(');vm.runInContext(src.slice(start,src.indexOf('  function openSettlement(',start)),ctx);
+start=src.indexOf('  function confirmBulkPayment(');vm.runInContext(src.slice(start,src.indexOf('  function editEntry(',start)),ctx);
+const items=ctx.settlementItems('vitoria','2026-12-21');assert.deepEqual(Array.from(items.entries,e=>e.id),['v','old','neg']);assert.equal(items.net,130);
+entries[0].invalid=true;assert.throws(()=>ctx.settlementItems('vitoria','2026-12-21'),/incompletas/);delete entries[0].invalid;
+const prepare=()=>{ctx.activeSettlement={employeeId:'vitoria',cutoff:'2026-12-21',snapshot:JSON.stringify(ctx.settlementItems('vitoria','2026-12-21'))};ctx.activeBulkPaymentEntryIds=['v','old','neg'];ctx.activeBulkPaymentAdvanceIds=['a'];};
+prepare();advances[0].value=40;ctx.confirmBulkPayment({preventDefault(){}});assert.match(error,/mudaram/);assert.equal(saved,0);
+prepare();ctx.confirmBulkPayment({preventDefault(){}});assert.equal(saved,1);assert.equal(entries[0].status,'paid');assert.equal(advances[0].status,'paid');assert.equal(entries.find(e=>e.id==='e').status,'pending');assert.equal(entries.find(e=>e.id==='future').status,'pending');assert.equal(advances.find(a=>a.id==='ae').status,'pending');assert.equal(ctx.settlementItems('vitoria','2026-12-21').entries.length,0);assert.equal(ctx.settlementItems('elisangela','2026-12-21').net,165);
+console.log('Acerto individual: pendências antigas e saldo negativo incluídos, pagos/futuros excluídos, vales descontados, alteração exige reconferência e outra colaboradora preservada.');

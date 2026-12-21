@@ -21,6 +21,7 @@
   let activePeriod = L.getCurrentCloseType(new Date());
   let activeRateEmployeeId = null;
   let activeProfileEmployeeId = null;
+  let activeSettlement = null;
   let activeBulkPaymentEntryIds = [];
   let activeBulkPaymentAdvanceIds = [];
   let lastSavedAdvanceId = "";
@@ -428,6 +429,8 @@
     $("#backupBtn").addEventListener("click", () => { updateBackupMeta(); dom.backupDialog.showModal(); });
     $("#advancesBtn").addEventListener("click", openAdvances);
     $("#reportBtn").addEventListener("click", openReport);
+    $("#settlementBtn").addEventListener("click", openSettlement);
+    $("#settlementForm").addEventListener("submit", prepareSettlement);
     $("#exportBackupBtn").addEventListener("click", exportBackup);
     $("#restoreBundledBackupBtn").addEventListener("click", restoreBundledBackup);
     $("#copyBackupBtn").addEventListener("click", copyBackupData);
@@ -1466,7 +1469,46 @@
     return getFilteredEntries().filter((entry) => entry.employeeId === employeeId && !L.isAbsence(entry));
   }
 
+  function settlementItems(employeeId, cutoff) {
+    const entries = state.entries.filter(e => e.employeeId === employeeId && e.status !== "paid" && !L.isAbsence(e) && e.date <= cutoff);
+    const advances = state.advances.filter(a => a.employeeId === employeeId && a.status !== "paid" && a.date <= cutoff);
+    if (entries.some(e => !calculateEntry(e).valid)) throw Error("Há jornadas incompletas. Corrija os horários antes de fechar o acerto.");
+    const gross = L.roundMoney(entries.reduce((sum, e) => sum + calculateEntry(e).finalValue, 0));
+    const discounts = L.roundMoney(advances.reduce((sum, a) => sum + Number(a.value || 0), 0));
+    return { entries, advances, gross, discounts, net: L.roundMoney(gross - discounts) };
+  }
+
+  function openSettlement() {
+    const select = $("#settlementEmployee");
+    select.innerHTML = '<option value="">Selecione a colaboradora ou colaborador</option>' + [...state.employees].sort((a,b) => a.name.localeCompare(b.name, "pt-BR")).map(e => `<option value="${escapeHTML(e.id)}">${escapeHTML(e.name)}</option>`).join("");
+    $("#settlementDate").value = todayISO();
+    hideError($("#settlementError"));
+    $("#settlementDialog").showModal();
+  }
+
+  function prepareSettlement(event) {
+    event.preventDefault();
+    const employeeId = $("#settlementEmployee").value, cutoff = $("#settlementDate").value;
+    hideError($("#settlementError"));
+    if (!getEmployee(employeeId) || !/^\d{4}-\d{2}-\d{2}$/.test(cutoff)) return showError($("#settlementError"), "Selecione o colaborador e a data do acerto.");
+    let items;
+    try { items = settlementItems(employeeId, cutoff); } catch(error) { return showError($("#settlementError"), error.message); }
+    if (!items.entries.length) return showError($("#settlementError"), "Não há jornadas pendentes até esta data. Confira os lançamentos antes de fechar.");
+    dom.filterPaySchedule.value = "all";
+    renderMainEmployeeFilter(employeeId);
+    activePeriod = "settlement";
+    dom.filterStart.value = ""; dom.filterEnd.value = cutoff; dom.filterStatus.value = "pending";
+    updateActiveChips(); renderDashboard();
+    $("#settlementDialog").close();
+    openPaymentConfirmation(items.entries, employeeId);
+    activeSettlement = { employeeId, cutoff, snapshot: JSON.stringify(items) };
+    activeBulkPaymentAdvanceIds = items.advances.map(a => a.id);
+    dom.bulkPaymentDate.value = cutoff;
+    dom.bulkPaymentSummary.textContent = `Acerto por dispensa até ${dateBR(cutoff)} • ${items.entries.length} jornada(s) pendente(s) • bruto ${currency.format(items.gross)} • vales ${currency.format(items.discounts)} • líquido ${currency.format(items.net)}. Confira os lançamentos antes de confirmar o pagamento.`;
+  }
+
   function openPaymentConfirmation(entries, employeeId) {
+    activeSettlement = null;
     if (!entries.length) return toast("Não há jornadas não pagas neste período.");
     const employee = getEmployee(employeeId);
     const grossTotal = entries.reduce((sum, entry) => {
@@ -1525,6 +1567,12 @@
     event.preventDefault();
     hideError(dom.bulkPaymentError);
     if (!dom.bulkPaymentDate.value) return showError(dom.bulkPaymentError, "Informe a data do pagamento.");
+    if (activeSettlement) {
+      let items;
+      try { items = settlementItems(activeSettlement.employeeId, activeSettlement.cutoff); } catch(error) { return showError(dom.bulkPaymentError, error.message); }
+      if (JSON.stringify(items) !== activeSettlement.snapshot) return showError(dom.bulkPaymentError, "Os lançamentos mudaram. Feche e prepare o acerto novamente para conferir os valores.");
+      if (dom.bulkPaymentDate.value < activeSettlement.cutoff) return showError(dom.bulkPaymentError, "A data do pagamento não pode ser anterior à data de corte do acerto.");
+    }
     const entries = state.entries.filter((entry) => activeBulkPaymentEntryIds.includes(entry.id) && !L.isAbsence(entry));
     if (!entries.length) return showError(dom.bulkPaymentError, "As jornadas não foram encontradas. Feche e tente novamente.");
     entries.forEach((entry) => {
@@ -1539,6 +1587,7 @@
       advance.updatedAt = new Date().toISOString();
     });
     saveState();
+    activeSettlement = null;
     activeBulkPaymentEntryIds = [];
     activeBulkPaymentAdvanceIds = [];
     dom.bulkPaymentDialog.close();
@@ -1856,7 +1905,9 @@
     if (dom.filterStatus.value !== "all") label += ` • ${dom.filterStatus.value === "paid" ? "Pagos" : dom.filterStatus.value === "absence" ? "Faltas" : "Não pagos"}`;
     dom.periodLabel.textContent = label;
     updateActivePaymentGroupButtons();
-    const helpText = activePeriod === "close7"
+    const helpText = activePeriod === "settlement"
+      ? `Acerto por dispensa: jornadas e vales pendentes até ${dateBR(end)}. Valores já pagos ficam fora deste fechamento.`
+      : activePeriod === "close7"
       ? dom.filterPaySchedule.value === "fifthWeekday" && start === "2026-11-07" && end === "2026-12-07"
         ? "5º dia útil: jornadas e vales de 07/11 a 07/12. Pagamento anterior realizado em 06/11."
         : start === "2026-11-20" && end === "2026-12-07"
