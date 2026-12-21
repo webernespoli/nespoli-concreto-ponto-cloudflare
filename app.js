@@ -1695,15 +1695,16 @@
       const periodStart = dom.filterStart.value;
       const isNovemberSettlement = periodStart === "2026-11-07" && dom.filterEnd.value === "2026-11-19";
       const isDecemberSettlement = periodStart === "2026-11-20" && dom.filterEnd.value === "2026-12-07";
-      const previousPaidDay = isDecemberSettlement ? "2026-11-19" : isNovemberSettlement ? "2026-11-06"
+      const isDecemberSecondSettlement = periodStart === "2026-12-08";
+      const previousPaidDay = isDecemberSecondSettlement ? "2026-12-07" : isDecemberSettlement ? "2026-11-19" : isNovemberSettlement ? "2026-11-06"
         : /^\d{4}-\d{2}-21$/.test(periodStart) ? periodStart.slice(0, -2) + "20" : "";
-      const isPendingPreviousBalance = (forReport || isNovemberSettlement || isDecemberSettlement)
+      const isPendingPreviousBalance = (forReport || isNovemberSettlement || isDecemberSettlement || isDecemberSecondSettlement)
         && previousPaidDay !== ""
         && entry.date === previousPaidDay
         && entry.status === "pending"
         && !L.isAbsence(entry)
         && entry.valueMode === "balance8h"
-        && getEmployee(entry.employeeId)?.paySchedule !== "monthlyFifthWeekday"
+        && (isDecemberSecondSettlement || getEmployee(entry.employeeId)?.paySchedule !== "monthlyFifthWeekday")
         && (calculateEntry(entry).balanceMinutes > 0 || (isDecemberSettlement && calculateEntry(entry).balanceMinutes < 0));
       const isCarryover = isPendingPreviousBalance || L.isBalanceCarryover(entry, periodStart, activePeriod);
       const belongsToFollowingPeriod = entry.carryToNextPeriod === true || (entry.valueMode === "balance8h" && /-21$/.test(String(entry.date || "")));
@@ -1918,7 +1919,9 @@
       : activePeriod === "close20"
         ? start === "2026-11-07" && end === "2026-11-19"
           ? "Pagamento antecipado em 19/11: jornadas de 07/11 a 19/11 e saldo de horas excedentes ainda pendente de 06/11."
-          : `Ciclo de trabalho de ${dateBR(start)} a ${dateBR(end)}.`
+          : start === "2026-12-08"
+            ? `Ciclo de trabalho de ${dateBR(start)} a ${dateBR(end)}, incluindo o saldo de horas extras pendente de 07/12.`
+            : `Ciclo de trabalho de ${dateBR(start)} a ${dateBR(end)}.`
         : activePeriod === "custom"
           ? "Período escolhido manualmente nos filtros abaixo."
           : "";
